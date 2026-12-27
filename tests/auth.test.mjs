@@ -165,6 +165,8 @@ test('private documents and embedded media require current write access and neve
   const doc = {
     version: 0,
     title: 'internal',
+    category: 'Infrastruktur TI',
+    subcategory: 'Printer',
     body: '![test](media/test.png)',
     images: {
       'media/test.png':
@@ -177,6 +179,13 @@ test('private documents and embedded media require current write access and neve
   assert.equal((await call(path, doc, session)).status, 409);
   const saved = await (await call(path, undefined, session, 'GET')).json();
   assert.deepEqual(saved.images, doc.images);
+  assert.equal(saved.category, doc.category);
+  assert.equal(saved.subcategory, doc.subcategory);
+  assert.equal((await call(path, { ...doc, version: 1, category: '  ' }, session)).status, 400);
+  assert.equal(
+    (await call(path, { ...doc, version: 1, subcategory: 'a'.repeat(81) }, session)).status,
+    400,
+  );
   assert.equal(
     (await (await call('/private', undefined, session, 'GET')).json())[0].title,
     doc.title,
@@ -185,7 +194,15 @@ test('private documents and embedded media require current write access and neve
   assert.equal((await call(path, undefined, session, 'GET')).status, 403);
   assert.equal((await call(path, { remove: true, version: 1 }, session)).status, 403);
   state.allowed = true;
-  assert.equal((await call(path, { ...doc, title: 'new', version: 1 }, session)).status, 200);
+  assert.equal(
+    (await call(path, { ...doc, title: 'new', subcategory: 'Jaringan', version: 1 }, session))
+      .status,
+    200,
+  );
+  assert.equal(
+    (await (await call('/private', undefined, session, 'GET')).json())[0].subcategory,
+    'Jaringan',
+  );
   assert.equal((await call(path, { remove: true, version: 1 }, session)).status, 409);
   assert.equal((await call(path, { remove: true, version: 2 }, session)).status, 200);
   assert.equal((await call(path, undefined, session, 'GET')).status, 404);

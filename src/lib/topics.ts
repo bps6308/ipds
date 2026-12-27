@@ -1,0 +1,34 @@
+export type Topic = { category: string; subcategory?: string };
+export type Guide = Topic & { id: string; title: string; description?: string };
+export const topicName = (d: Topic) => [d.category, d.subcategory].filter(Boolean).join(' › ');
+export const norm = (s = '') => s.trim().toLocaleLowerCase('id');
+export function matchesGuide(d: Guide, query: string, category = '', sub = '') {
+  return (
+    (!category || norm(d.category) === norm(category)) &&
+    (!sub || norm(d.subcategory) === norm(sub)) &&
+    norm([d.title, d.description, d.category, d.subcategory].join(' ')).includes(norm(query))
+  );
+}
+export function choices(values: (string | undefined)[]) {
+  const out = new Map<string, string>();
+  for (const v of values) if (v?.trim() && !out.has(norm(v))) out.set(norm(v), v.trim());
+  return [...out.values()];
+}
+export function groups<T extends Guide>(docs: T[]) {
+  const branches = new Map<
+    string,
+    { name: string; items: T[]; children: Map<string, { name: string; items: T[] }> }
+  >();
+  for (const d of docs) {
+    const k = norm(d.category);
+    if (!branches.has(k)) branches.set(k, { name: d.category, items: [], children: new Map() });
+    const group = branches.get(k)!;
+    group.items.push(d);
+    if (d.subcategory?.trim()) {
+      const key = norm(d.subcategory);
+      if (!group.children.has(key)) group.children.set(key, { name: d.subcategory, items: [] });
+      group.children.get(key)!.items.push(d);
+    }
+  }
+  return [...branches.values()];
+}

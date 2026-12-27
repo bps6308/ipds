@@ -1,0 +1,209 @@
+.guide-reader {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 64px);
+  padding: 32px 0 65px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.guide-reader aside {
+  position: sticky;
+  top: 92px;
+  max-height: calc(100dvh - 115px);
+  overflow: auto;
+  padding-right: 10px;
+  scrollbar-width: thin;
+}
+.guide-reader aside,
+.guide-reader dialog,
+.guide-controls,
+.guide-summary {
+  font-size: 13px;
+}
+.guide-reader button,
+.guide-summary button,
+.guide-toc summary {
+  cursor: pointer;
+}
+.guide-controls,
+.guide-summary,
+.guide-pair {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.guide-summary,
+.guide-crumb {
+  color: var(--ink-light);
+  font-size: 13px;
+}
+.guide-controls label,
+.guide-controls select,
+.guide-search,
+.secure-panel .guide-search,
+.secure-panel .guide-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  color: inherit;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border-radius: 11px;
+  min-width: 0;
+}
+.guide-controls label {
+  flex: 2 1 180px;
+}
+.guide-controls select {
+  flex: 1 1 140px;
+  max-width: 100%;
+}
+.guide-search {
+  margin: 18px 0 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.guide-controls input,
+.guide-search input {
+  min-width: 0;
+  width: 100%;
+  outline: none;
+}
+.guide-controls label:focus-within,
+.guide-search:focus-within {
+  outline: 2px solid var(--primary);
+}
+.guide-branch > button,
+.guide-branch a,
+.guide-branch > div > button,
+.guide-toc button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 9px 8px;
+  border-radius: 8px;
+  gap: 6px;
+  line-height: 1.5;
+}
+.guide-branch > button {
+  font-weight: 600;
+}
+.guide-branch svg {
+  flex-shrink: 0;
+}
+.guide-branch [aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.guide-branch small {
+  margin-left: auto;
+  color: var(--ink-light);
+}
+.guide-branch > div {
+  margin-left: 12px;
+  border-left: 1px solid var(--border);
+  padding-left: 6px;
+  color: var(--ink-light);
+}
+.guide-branch :is(button, a):hover,
+.guide-branch [aria-current],
+.guide-toc button:hover {
+  background: var(--soft);
+  color: var(--primary);
+}
+.guide-toc {
+  margin: 18px 0 25px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+.guide-toc .indent {
+  padding-left: 24px;
+}
+.guide-reader :is(h2, h3) {
+  scroll-margin-top: 100px;
+}
+.guide-crumb :is(a, button),
+.guide-summary button,
+.guide-pair small {
+  color: var(--primary);
+}
+.guide-pair:not(:empty) {
+  border-top: 1px solid var(--border);
+  margin-top: 34px;
+  padding-top: 16px;
+}
+.guide-pair > * {
+  flex: 1;
+  min-width: 125px;
+  text-align: left;
+}
+.guide-pair small {
+  display: block;
+}
+.guide-open {
+  display: none;
+}
+.guide-reader dialog {
+  background: var(--background);
+  color: var(--foreground);
+  width: min(88vw, 360px);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border: none;
+}
+.guide-reader dialog > div {
+  min-height: 100%;
+  padding: 22px;
+}
+.guide-reader dialog::backdrop {
+  background: #19150f70;
+}
+.guide-close {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+.secure-panel:has(.guide-reader) {
+  max-width: none;
+}
+.secure-panel .guide-reader {
+  padding: 0;
+}
+.secure-panel .guide-reader .article-content {
+  min-width: 0;
+}
+.topic-input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: var(--card);
+  font-weight: 400;
+}
+@media (max-width: 820px) {
+  .guide-reader {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px 0;
+  }
+  .guide-reader aside {
+    display: none;
+  }
+  .guide-open {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 12px;
+    color: var(--primary);
+  }
+  .guide-controls label {
+    flex-basis: 100%;
+  }
+}

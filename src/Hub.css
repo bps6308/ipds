@@ -968,31 +968,6 @@ kbd {
 .document-card .card-top {
   margin-bottom: 26px;
 }
-.reader-layout {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 65px;
-  padding: 35px 0 75px;
-}
-.reader-layout aside {
-  font-size: 12px;
-}
-.reader-layout aside nav {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 25px;
-}
-.reader-layout aside nav a {
-  padding: 10px 12px;
-  border-radius: 6px;
-  color: var(--ink-light);
-  line-height: 1.6;
-}
-.reader-layout aside nav a.selected {
-  color: var(--primary);
-  background: var(--soft);
-}
 .article-content {
   max-width: 670px;
   font-size: 14px;
@@ -1396,10 +1371,6 @@ kbd {
   .footer-links {
     gap: 45px;
   }
-  .reader-layout {
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 30px;
-  }
 }
 @media (max-width: 640px) {
   .site-header {
@@ -1726,14 +1697,6 @@ kbd {
   .docs-grid {
     grid-template-columns: 1fr;
     gap: 15px;
-  }
-  .reader-layout {
-    grid-template-columns: 1fr;
-    gap: 30px;
-    padding-top: 25px;
-  }
-  .reader-layout aside nav {
-    display: none;
   }
   .article-content {
     font-size: 13px;

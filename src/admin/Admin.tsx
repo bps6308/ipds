@@ -1,3 +1,5 @@
+import { GuideList, TopicFields } from '@/components/Guides';
+import { topicName } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
 import { PrivateDocs } from './PrivateDocs';
 import { Vault } from './Vault';
@@ -609,11 +611,79 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
           id: d.id,
           title: d.title,
           category: d.category,
+          subcategory: d.subcategory,
           description: d.description,
         }));
   const matching = rows.filter((row) =>
     `${row.title} ${row.category}`.toLowerCase().includes(query.toLowerCase()),
   );
+  function renderRows(items: typeof rows, key: string) {
+    return (
+      <Pages key={key} items={items}>
+        {(subset) =>
+          subset.map((row) => {
+            const change = changes.find(
+              (c) => c.id === row.id && c.kind === (section === 'app' ? 'Aplikasi' : 'Dokumentasi'),
+            );
+            return (
+              <div className="admin-list-row" key={row.id}>
+                <span className="icon-tile orange">
+                  {section === 'app' ? <FileText size={18} /> : <BookOpen size={18} />}
+                </span>
+                <div className="admin-row-copy">
+                  <div>
+                    <strong>{row.title}</strong>
+                    {change && <span className="change-label">{change.action}</span>}
+                  </div>
+                  <small>
+                    {topicName(row)} · {row.id}
+                  </small>
+                  <p>{row.description}</p>
+                </div>
+                <div className="admin-row-actions">
+                  <Button
+                    aria-label={`Edit ${row.title}`}
+                    variant="outline"
+                    size="icon"
+                    disabled={!!busy || !!draft.pendingCommit}
+                    onClick={() =>
+                      section === 'app'
+                        ? openEditor({
+                            kind: 'app',
+                            originalId: row.id,
+                            item: structuredClone(
+                              draft.content.applications.find((a) => a.id === row.id)!,
+                            ),
+                          })
+                        : openEditor({
+                            kind: 'doc',
+                            originalId: row.id,
+                            item: structuredClone(
+                              draft.content.documents.find((d) => d.id === row.id)!,
+                            ),
+                            body: draft.content.articles[row.id],
+                          })
+                    }
+                  >
+                    <Pencil size={14} />
+                  </Button>
+                  <Button
+                    aria-label={`Hapus ${row.title}`}
+                    variant="ghost"
+                    size="icon"
+                    disabled={!!busy || !!draft.pendingCommit}
+                    onClick={() => remove(section, row.id, row.title)}
+                  >
+                    <Trash2 size={15} />
+                  </Button>
+                </div>
+              </div>
+            );
+          })
+        }
+      </Pages>
+    );
+  }
   return (
     <section className="admin-page">
       <div className="admin-heading">
@@ -746,81 +816,26 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                   Tambah {section === 'app' ? 'aplikasi' : 'dokumen'}
                 </Button>
               </div>
-              <div className="admin-filter">
-                <Search size={16} />
-                <Input
-                  aria-label="Cari konten admin"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Cari nama atau kategori…"
-                />
-              </div>
+              {section === 'app' && (
+                <>
+                  {' '}
+                  <div className="admin-filter">
+                    <Search size={16} />
+                    <Input
+                      aria-label="Cari konten admin"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Cari nama atau kategori…"
+                    />
+                  </div>
+                </>
+              )}
               <div className="admin-list">
-                <Pages key={section + query} items={matching}>
-                  {(subset) =>
-                    subset.map((row) => {
-                      const change = changes.find(
-                        (c) =>
-                          c.id === row.id &&
-                          c.kind === (section === 'app' ? 'Aplikasi' : 'Dokumentasi'),
-                      );
-                      return (
-                        <div className="admin-list-row" key={row.id}>
-                          <span className="icon-tile orange">
-                            {section === 'app' ? <FileText size={18} /> : <BookOpen size={18} />}
-                          </span>
-                          <div className="admin-row-copy">
-                            <div>
-                              <strong>{row.title}</strong>
-                              {change && <span className="change-label">{change.action}</span>}
-                            </div>
-                            <small>
-                              {row.category} · {row.id}
-                            </small>
-                            <p>{row.description}</p>
-                          </div>
-                          <div className="admin-row-actions">
-                            <Button
-                              aria-label={`Edit ${row.title}`}
-                              variant="outline"
-                              size="icon"
-                              disabled={!!busy || !!draft.pendingCommit}
-                              onClick={() =>
-                                section === 'app'
-                                  ? openEditor({
-                                      kind: 'app',
-                                      originalId: row.id,
-                                      item: structuredClone(
-                                        draft.content.applications.find((a) => a.id === row.id)!,
-                                      ),
-                                    })
-                                  : openEditor({
-                                      kind: 'doc',
-                                      originalId: row.id,
-                                      item: structuredClone(
-                                        draft.content.documents.find((d) => d.id === row.id)!,
-                                      ),
-                                      body: draft.content.articles[row.id],
-                                    })
-                              }
-                            >
-                              <Pencil size={14} />
-                            </Button>
-                            <Button
-                              aria-label={`Hapus ${row.title}`}
-                              variant="ghost"
-                              size="icon"
-                              disabled={!!busy || !!draft.pendingCommit}
-                              onClick={() => remove(section, row.id, row.title)}
-                            >
-                              <Trash2 size={15} />
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })
-                  }
-                </Pages>
+                {section === 'doc' ? (
+                  <GuideList items={rows}>{renderRows}</GuideList>
+                ) : (
+                  renderRows(matching, section + query)
+                )}
                 {!matching.length && (
                   <div className="empty-state">
                     <FileText size={25} />
@@ -985,7 +1000,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                   ) : (
                     <>
                       <div className="eyebrow">
-                        {editor.item.category} · {editor.item.minutes} menit baca
+                        {topicName(editor.item)} · {editor.item.minutes} menit baca
                       </div>
                       <h2>{editor.item.title || 'Judul dokumentasi'}</h2>
                       <p className="muted">{editor.item.description}</p>
@@ -1035,27 +1050,32 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                         onChange={(e) => updateField('description', e.target.value)}
                       />
                     </label>
-                    <label>
-                      Kategori
-                      <Input
-                        maxLength={80}
-                        list={editor.kind === 'app' ? 'app-categories' : 'doc-categories'}
-                        value={editor.item.category}
-                        onChange={(e) => updateField('category', e.target.value)}
+                    {editor.kind === 'doc' ? (
+                      <TopicFields
+                        items={draft.content.documents}
+                        value={editor.item}
+                        change={(fields) =>
+                          setEditor({ ...editor, item: { ...editor.item, ...fields } })
+                        }
                       />
-                      <datalist id={editor.kind === 'app' ? 'app-categories' : 'doc-categories'}>
-                        {[
-                          ...new Set(
-                            (editor.kind === 'app'
-                              ? draft.content.applications
-                              : draft.content.documents
-                            ).map((i) => i.category),
-                          ),
-                        ].map((c) => (
-                          <option key={c} value={c} />
-                        ))}
-                      </datalist>
-                    </label>
+                    ) : (
+                      <label>
+                        Kategori
+                        <Input
+                          list="app-categories"
+                          maxLength={80}
+                          value={editor.item.category}
+                          onChange={(e) => updateField('category', e.target.value)}
+                        />
+                        <datalist id="app-categories">
+                          {[...new Set(draft.content.applications.map((a) => a.category))].map(
+                            (v) => (
+                              <option key={v} value={v} />
+                            ),
+                          )}
+                        </datalist>
+                      </label>
+                    )}
                     <label>
                       Ikon
                       <select
@@ -1322,7 +1342,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                       <details className="review-document" open>
                         <summary>{doc.title}</summary>
                         <div className="small muted">
-                          {doc.category} · {doc.minutes} menit
+                          {topicName(doc)} · {doc.minutes} menit
                         </div>
                         <article className="article-content">
                           <MarkdownContent media={media}>

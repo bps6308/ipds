@@ -1,3 +1,5 @@
+import { GuideReader, GuideList } from '@/components/Guides';
+import { topicName, matchesGuide } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
@@ -172,9 +174,7 @@ export default function Hub() {
   const searchTools = toolCatalog.filter((t) =>
     `${t.name} ${t.description}`.toLowerCase().includes(searchTerm),
   );
-  const searchDocs = documents.filter((d) =>
-    `${d.title} ${d.description}`.toLowerCase().includes(searchTerm),
-  );
+  const searchDocs = documents.filter((d) => matchesGuide(d, searchTerm));
 
   function renderAppCard({ app }: { app: (typeof applications)[number] }) {
     return (
@@ -478,7 +478,7 @@ export default function Hub() {
                     <span className="doc-number">0{i + 1}</span>
                     <span>
                       <small>
-                        {doc.category} · {doc.minutes} menit baca
+                        {topicName(doc)} · {doc.minutes} menit baca
                       </small>
                       <h3>{doc.title}</h3>
                       <p>{doc.description}</p>
@@ -536,7 +536,7 @@ export default function Hub() {
                     : page === 'favorit'
                       ? 'Aplikasi pilihan Anda, tersimpan di browser ini.'
                       : activeDoc
-                        ? `${activeDoc.category} · ${activeDoc.minutes} menit baca`
+                        ? `${topicName(activeDoc)} · ${activeDoc.minutes} menit baca`
                         : 'Panduan praktis untuk memahami, mengerjakan, dan berbagi.'}
               </p>
             </div>
@@ -619,60 +619,47 @@ export default function Hub() {
             )}
             {page === 'dokumentasi' &&
               (activeDoc ? (
-                <section className="reader-layout">
-                  <aside>
-                    <a href="#dokumentasi" className="text-link">
-                      ← Semua panduan
-                    </a>
-                    <nav aria-label="Daftar panduan">
-                      {documents.map((d) => (
-                        <a
-                          className={activeDoc.id === d.id ? 'selected' : ''}
-                          key={d.id}
-                          href={`#dokumentasi/${d.id}`}
-                        >
-                          {d.title}
-                        </a>
-                      ))}
-                    </nav>
-                  </aside>
-                  <article className="article-content">
-                    <MarkdownContent>
-                      {documentSources[`../content/${activeDoc.id}.md`]}
-                    </MarkdownContent>
-                    <div className="article-end">
-                      <CheckCheck size={17} /> Satu catatan lagi untuk bekerja lebih baik.
-                    </div>
-                  </article>
-                </section>
+                <GuideReader items={documents} current={activeDoc} key={activeDoc.id}>
+                  <MarkdownContent>
+                    {documentSources[`../content/${activeDoc.id}.md`]}
+                  </MarkdownContent>
+                </GuideReader>
               ) : (
                 <section className="catalog-section">
-                  <Pages items={documents}>
-                    {(rows, start) => (
-                      <div className="docs-grid">
-                        {rows.map((doc, i) => (
-                          <a key={doc.id} href={`#dokumentasi/${doc.id}`} className="document-card">
-                            <div className="card-top">
-                              <span className="icon-tile orange">
-                                <Icon name={doc.icon} />
-                              </span>
-                              <span className="doc-number">
-                                {String(start + i + 1).padStart(2, '0')}
-                              </span>
-                            </div>
-                            <span className="small muted">
-                              {doc.category} · {doc.minutes} menit
-                            </span>
-                            <h2>{doc.title}</h2>
-                            <p>{doc.description}</p>
-                            <span className="text-link">
-                              Baca panduan <ArrowRight size={16} />
-                            </span>
-                          </a>
-                        ))}
-                      </div>
+                  <GuideList items={documents}>
+                    {(items, key) => (
+                      <Pages key={key} items={items}>
+                        {(rows, start) => (
+                          <div className="docs-grid">
+                            {rows.map((doc, i) => (
+                              <a
+                                key={doc.id}
+                                href={`#dokumentasi/${doc.id}`}
+                                className="document-card"
+                              >
+                                <div className="card-top">
+                                  <span className="icon-tile orange">
+                                    <Icon name={doc.icon} />
+                                  </span>
+                                  <span className="doc-number">
+                                    {String(start + i + 1).padStart(2, '0')}
+                                  </span>
+                                </div>
+                                <span className="small muted">
+                                  {topicName(doc)} · {doc.minutes} menit
+                                </span>
+                                <h2>{doc.title}</h2>
+                                <p>{doc.description}</p>
+                                <span className="text-link">
+                                  Baca panduan <ArrowRight size={16} />
+                                </span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </Pages>
                     )}
-                  </Pages>
+                  </GuideList>
                 </section>
               ))}
           </>

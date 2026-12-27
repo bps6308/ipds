@@ -13,22 +13,25 @@
     "description": "Langkah sederhana untuk memeriksa dan menjaga kualitas data.",
     "category": "Pengolahan data",
     "minutes": 4,
-    "icon": "check"
+    "icon": "check",
+    "subcategory": "Kualitas data"
   },
   {
     "id": "troubleshooting",
     "title": "Troubleshooting yang terstruktur",
     "description": "Alur pemeriksaan awal saat aplikasi atau koneksi bermasalah.",
-    "category": "Troubleshooting",
+    "category": "Dukungan teknis",
     "minutes": 4,
-    "icon": "wrench"
+    "icon": "wrench",
+    "subcategory": "Troubleshooting"
   },
   {
     "id": "dokumentasi",
     "title": "Dokumentasikan solusi Anda",
     "description": "Ubah penyelesaian masalah menjadi pengetahuan yang bisa dipakai kembali.",
-    "category": "Berbagi pengetahuan",
+    "category": "Dukungan teknis",
     "minutes": 3,
-    "icon": "book"
+    "icon": "book",
+    "subcategory": "Berbagi pengetahuan"
   }
 ]

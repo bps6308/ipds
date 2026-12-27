@@ -24,6 +24,8 @@ Coba tempelkan teks dengan beberapa spasi berurutan ke Text Cleaner, jalankan pe
 
 Buka [Dokumentasi](#dokumentasi) dan pilih judul panduan. Daftar aplikasi dan dokumentasi menampilkan paling banyak 10 entri per halaman. Gunakan **Berikutnya** atau **Sebelumnya** jika tersedia.
 
+Gunakan **Cari panduan** atau pilih kategori dan subkategori untuk mempersempit daftar. Saat membaca, buka kategori di panel kiri atau ketuk **Daftar panduan** di ponsel. Pilih **Daftar isi** untuk langsung menuju bagian tertentu. Tautan **Sebelumnya** dan **Berikutnya** menghubungkan artikel dalam kategori yang sama.
+
 Salin alamat halaman saat artikel terbuka untuk membagikan panduan publik. Pilih **Semua panduan** untuk kembali ke daftar.
 
 ## Untuk pengelola
@@ -33,5 +35,7 @@ Klik **Kelola konten** di bagian bawah portal dan masuk dengan GitHub. Hanya aku
 - **Konten publik** — hubungkan GitHub, edit konten dan terapkan ke draf. Periksa pratinjau sebelum menyimpan ke GitHub. Tunggu penerbitan selesai untuk melihat perubahan di portal.
 - **Dokumen privat** — buat panduan khusus admin di ruang ini sejak awal. Jangan pernah menaruh data rahasia di artikel publik karena riwayat GitHub tetap tersedia setelah penghapusan.
 - **Kata sandi** — gunakan kata sandi utama yang unik. Buka brankas di perangkat lain dengan akun GitHub dan kata sandi utama yang sama. Jika memakai versi lokal lama, pilih **Buka dan sinkronkan ke D1** di perangkat pertama. Kunci dan buka ulang untuk memuat perubahan terbaru. Simpan cadangan terenkripsi. Jangan menulis kredensial di artikel.
+
+Di editor dokumen publik maupun privat, pilih kategori yang tersedia atau ketik kategori baru. Subkategori bersifat opsional. Misalnya, isi kategori **Infrastruktur TI** dan subkategori **Printer**. Saat kategori berubah, pilih kembali subkategorinya. Daftar pilihan publik dan privat dipisahkan.
 
 Klik **Keluar** setelah selesai.

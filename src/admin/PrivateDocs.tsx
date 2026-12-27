@@ -1,3 +1,5 @@
+import { GuideList, GuideReader, TopicFields } from '@/components/Guides';
+import { topicName, type Topic } from '@/lib/topics';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -5,9 +7,10 @@ import { Pages } from '@/components/Pages';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { privateRequest, type Session } from '@/lib/auth';
 import { prepareImage } from '@/lib/content';
-type Summary = { id: string; title: string; version: number };
+type Summary = Topic & { id: string; title: string; version: number };
 type Doc = Summary & { body: string; images: Record<string, string> };
 export function PrivateDocs({ session }: { session: Session }) {
+  const [reading, setReading] = useState(false);
   const [rows, setRows] = useState<Summary[]>([]),
     [doc, setDoc] = useState<Doc | null>(null),
     [preview, setPreview] = useState(false),
@@ -39,6 +42,7 @@ export function PrivateDocs({ session }: { session: Session }) {
     }
   }
   function open(value: Doc | null, view = false) {
+    setReading(view);
     setDoc(value);
     setPreview(view);
   }
@@ -68,7 +72,15 @@ export function PrivateDocs({ session }: { session: Session }) {
             <div className="secure-actions">
               <Button
                 onClick={() =>
-                  open({ id: crypto.randomUUID(), title: '', body: '', images: {}, version: 0 })
+                  open({
+                    id: crypto.randomUUID(),
+                    title: '',
+                    category: 'Umum',
+                    subcategory: '',
+                    body: '',
+                    images: {},
+                    version: 0,
+                  })
                 }
               >
                 Tambah dokumen privat
@@ -84,31 +96,57 @@ export function PrivateDocs({ session }: { session: Session }) {
               </Button>
             </div>
             {!rows.length && <p>Belum ada dokumen yang dimuat.</p>}
-            <Pages items={rows}>
-              {(items) =>
-                items.map((d) => (
-                  <div className="secure-row" key={d.id}>
-                    <strong>{d.title}</strong>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        run(async () => open(await privateRequest<Doc>(session, d.id), true))
-                      }
-                    >
-                      Buka
-                    </Button>
-                    <Button variant="ghost" onClick={() => save(d, true)}>
-                      Hapus
-                    </Button>
-                  </div>
-                ))
-              }
-            </Pages>
+            <GuideList items={rows}>
+              {(subset, key) => (
+                <Pages key={key} items={subset}>
+                  {(items) =>
+                    items.map((d) => (
+                      <div className="secure-row" key={d.id}>
+                        <strong>
+                          {d.title}
+                          <br />
+                          <small>{topicName(d)}</small>
+                        </strong>
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            run(async () => open(await privateRequest<Doc>(session, d.id), true))
+                          }
+                        >
+                          Buka
+                        </Button>
+                        <Button variant="ghost" onClick={() => save(d, true)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    ))
+                  }
+                </Pages>
+              )}
+            </GuideList>
           </>
         ) : (
           <>
-            {preview ? (
+            {reading && preview ? (
+              <GuideReader
+                items={rows}
+                current={doc}
+                key={doc.id}
+                back={() => open(null)}
+                go={(d) =>
+                  run(async () => {
+                    open(await privateRequest<Doc>(session, d.id), true);
+                    window.scrollTo({ top: 0 });
+                  })
+                }
+              >
+                <MarkdownContent media={doc.images} privateOnly>
+                  {doc.body}
+                </MarkdownContent>
+              </GuideReader>
+            ) : preview ? (
               <article className="article-content">
+                <small>Privat · {topicName(doc)}</small>
                 <h2>{doc.title}</h2>
                 <MarkdownContent media={doc.images} privateOnly>
                   {doc.body}
@@ -124,6 +162,11 @@ export function PrivateDocs({ session }: { session: Session }) {
                     onChange={(e) => setDoc({ ...doc, title: e.target.value })}
                   />
                 </label>
+                <TopicFields
+                  items={rows}
+                  value={doc}
+                  change={(fields) => setDoc({ ...doc, ...fields })}
+                />
                 <label>
                   Isi dokumentasi (Markdown)
                   <textarea
@@ -162,12 +205,18 @@ export function PrivateDocs({ session }: { session: Session }) {
               </>
             )}
             <div className="secure-actions">
-              <Button variant="outline" onClick={() => setPreview(!preview)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setReading(false);
+                  setPreview(!preview);
+                }}
+              >
                 {preview ? 'Edit' : 'Preview'}
               </Button>
-              {preview && (
+              {preview && !reading && (
                 <Button
-                  disabled={!doc.title.trim() || !doc.body.trim()}
+                  disabled={!doc.category.trim() || !doc.title.trim() || !doc.body.trim()}
                   onClick={() =>
                     save({
                       ...doc,

@@ -183,7 +183,7 @@ async function handle(req, env, transport) {
     await access();
     if (pathname === '/private' && method === 'GET') {
       const list = await sql(
-        'SELECT id,title,version,updated FROM private_docs ORDER BY updated DESC LIMIT ?',
+        'SELECT id,title,category,subcategory,version,updated FROM private_docs ORDER BY updated DESC LIMIT ?',
         5000,
       ).all();
       return Response.json(list.results);
@@ -196,7 +196,23 @@ async function handle(req, env, transport) {
       return Response.json({ ...doc, images: JSON.parse(doc.images) });
     }
     if (method !== 'POST') fail(405);
-    const { title, body, images, version, remove } = await json();
+    const {
+      title,
+      body,
+      images,
+      version,
+      remove,
+      category = 'Umum',
+      subcategory = '',
+    } = await json();
+    if (
+      typeof category !== 'string' ||
+      !category.trim() ||
+      category.length > 80 ||
+      typeof subcategory !== 'string' ||
+      subcategory.length > 80
+    )
+      fail(400);
     if (!Number.isSafeInteger(version) || version < 0) fail(400);
     let result;
     if (remove === true)
@@ -228,18 +244,22 @@ async function handle(req, env, transport) {
       result =
         version === 0
           ? await sql(
-              'INSERT OR IGNORE INTO private_docs(id,title,body,images,version,updated) VALUES(?,?,?,?,1,?)',
+              'INSERT OR IGNORE INTO private_docs(id,title,body,images,version,category,subcategory,updated) VALUES(?,?,?,?,1,?,?,?)',
               id,
               title,
               body,
               data,
+              category.trim(),
+              subcategory.trim(),
               Date.now(),
             ).run()
           : await sql(
-              'UPDATE private_docs SET title=?,body=?,images=?,version=version+1,updated=? WHERE id=? AND version=?',
+              'UPDATE private_docs SET title=?,body=?,images=?,version=version+1,category=?,subcategory=?,updated=? WHERE id=? AND version=?',
               title,
               body,
               data,
+              category.trim(),
+              subcategory.trim(),
               Date.now(),
               id,
               version,

@@ -88,3 +88,13 @@ Buat `.env.local` di folder utama proyek dengan isi `VITE_AUTH_WORKER_URL=http:/
 - Redirect gagal atau permintaan tidak cocok biasanya karena SITE, callback, host, port atau garis miring berbeda. Mulai ulang login di tab yang sama dalam 10 menit.
 - HTTP 401 saat login dapat berarti kode kedaluwarsa atau pasangan Client ID dan Secret salah. HTTP 403 dapat berarti Origin tidak cocok, akun hanya bisa membaca, atau OAuth belum disetujui organisasi. HTTP 502/503 dapat berarti secret atau tabel sesi belum siap.
 - Jangan mencatat header Authorization, isi permintaan OAuth atau URL callback lengkap di log. Bila secret bocor, rotasi di GitHub lalu perbarui Worker dengan `npx.cmd wrangler@4 secret put CLIENT_SECRET`.
+
+### Kategori panduan
+
+Instalasi baru memakai schema.sql. Untuk database lama yang sudah memiliki private_docs tanpa kategori, periksa PRAGMA table_info(private_docs) dan jalankan satu kali dari folder worker sebelum deploy Worker.
+
+```powershell
+npx.cmd wrangler@4 d1 execute ipds-sessions --remote --file=./topics.sql
+```
+
+Dokumen lama masuk kategori Umum tanpa subkategori. Nama kategori publik dan privat berasal dari masing-masing daftar dokumen.

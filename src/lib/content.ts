@@ -9,6 +9,7 @@ export interface Application {
   tag: string;
 }
 export interface DocumentEntry {
+  subcategory?: string;
   id: string;
   title: string;
   description: string;
@@ -124,6 +125,8 @@ export function validateContent(value: unknown): asserts value is ContentSnapsho
       throw new Error('Ikon atau warna aplikasi tidak valid.');
   }
   for (const doc of c.documents) {
+    if (doc.subcategory !== undefined && doc.subcategory !== '')
+      checkText(doc.subcategory, 'Subkategori', 80);
     checkText(doc.title, 'Judul', 160);
     if (!DOC_ICONS.includes(doc.icon)) throw new Error('Ikon dokumentasi tidak valid.');
     if (!Number.isInteger(doc.minutes) || doc.minutes < 1 || doc.minutes > 120)

@@ -1,0 +1,2 @@
+ALTER TABLE private_docs ADD COLUMN category TEXT NOT NULL DEFAULT 'Umum';
+ALTER TABLE private_docs ADD COLUMN subcategory TEXT NOT NULL DEFAULT '';

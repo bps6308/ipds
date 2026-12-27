@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
 CREATE TABLE IF NOT EXISTS private_docs (
  id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, images TEXT NOT NULL,
+ category TEXT NOT NULL DEFAULT 'Umum', subcategory TEXT NOT NULL DEFAULT '',
  version INTEGER NOT NULL, updated INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS vaults (

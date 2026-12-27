@@ -1,0 +1,321 @@
+import { useState, useId, useRef, useEffect, type ReactNode } from 'react';
+import { ChevronDown, Menu, Search, X } from 'lucide-react';
+import {
+  choices,
+  groups,
+  norm,
+  topicName,
+  matchesGuide,
+  type Guide,
+  type Topic,
+} from '@/lib/topics';
+import './Guides.css';
+
+export function TopicFields({
+  value,
+  items,
+  change,
+}: {
+  value: Topic;
+  items: Topic[];
+  change: (next: Topic) => void;
+}) {
+  const id = useId();
+  return (
+    <>
+      <label>
+        Kategori
+        <input
+          className="topic-input"
+          required
+          maxLength={80}
+          list={id + 'cat'}
+          placeholder="Pilih atau ketik kategori"
+          value={value.category}
+          onChange={(e) =>
+            change({
+              category: e.target.value,
+              subcategory: norm(value.category) === norm(e.target.value) ? value.subcategory : '',
+            })
+          }
+        />
+      </label>
+      <datalist id={id + 'cat'}>
+        {choices(items.map((d) => d.category)).map((v) => (
+          <option key={v} value={v} />
+        ))}
+      </datalist>
+      <label>
+        Subkategori (opsional)
+        <input
+          className="topic-input"
+          maxLength={80}
+          list={id + 'sub'}
+          placeholder="Pilih atau ketik subkategori"
+          value={value.subcategory || ''}
+          onChange={(e) => change({ ...value, subcategory: e.target.value })}
+        />
+      </label>
+      <datalist id={id + 'sub'}>
+        {choices(
+          items.filter((d) => norm(d.category) === norm(value.category)).map((d) => d.subcategory),
+        ).map((v) => (
+          <option key={v} value={v} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+export function GuideList<T extends Guide>({
+  items,
+  children,
+}: {
+  items: T[];
+  children: (rows: T[], key: string) => ReactNode;
+}) {
+  const [query, q] = useState(''),
+    [category, c] = useState(''),
+    [sub, s] = useState('');
+  const visible = items.filter((d) => matchesGuide(d, query, category, sub));
+  const subs = choices(
+    items.filter((d) => !category || norm(d.category) === norm(category)).map((d) => d.subcategory),
+  );
+  return (
+    <>
+      <div className="guide-controls">
+        <label>
+          <Search size={15} />
+          <input
+            aria-label="Cari panduan"
+            placeholder="Cari panduan…"
+            value={query}
+            onChange={(e) => q(e.target.value)}
+          />
+        </label>
+        <select
+          aria-label="Filter kategori"
+          value={category}
+          onChange={(e) => {
+            c(e.target.value);
+            s('');
+          }}
+        >
+          <option value="">Semua kategori</option>
+          {choices(items.map((d) => d.category)).map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Filter subkategori"
+          disabled={!subs.length && !sub}
+          value={sub}
+          onChange={(e) => s(e.target.value)}
+        >
+          <option value="">Semua subkategori</option>
+          {subs.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </div>
+      {(query || category || sub) && (
+        <div className="guide-summary">
+          <span aria-live="polite">{visible.length} panduan ditemukan</span>
+          <button
+            type="button"
+            onClick={() => {
+              q('');
+              c('');
+              s('');
+            }}
+          >
+            Hapus filter
+          </button>
+        </div>
+      )}
+      {children(visible, JSON.stringify([query, category, sub]))}
+    </>
+  );
+}
+
+function Branch({
+  name,
+  count,
+  expanded,
+  children,
+}: {
+  name: string;
+  count: number;
+  expanded: boolean;
+  children: ReactNode;
+}) {
+  const [open, set] = useState(expanded);
+  return (
+    <div className="guide-branch">
+      <button aria-expanded={open} onClick={() => set(!open)}>
+        <ChevronDown size={14} />
+        <span>{name}</span>
+        <small>{count}</small>
+      </button>
+      {open && <div>{children}</div>}
+    </div>
+  );
+}
+export function GuideReader<T extends Guide>({
+  items,
+  current,
+  children,
+  go,
+  back,
+}: {
+  items: T[];
+  current: T;
+  children: ReactNode;
+  go?: (d: T) => void;
+  back?: () => void;
+}) {
+  const [query, set] = useState('');
+  const drawer = useRef<HTMLDialogElement>(null),
+    article = useRef<HTMLDivElement>(null);
+  const [heads, setHeads] = useState<HTMLElement[]>([]);
+  useEffect(() => {
+    const nodes = Array.from(article.current?.querySelectorAll<HTMLElement>('h2,h3') ?? []);
+    setHeads(nodes);
+  }, [current.id]);
+  const results = items.filter((d) => matchesGuide(d, query));
+  const siblings = items.filter((d) => norm(d.category) === norm(current.category));
+  const index = siblings.findIndex((d) => d.id === current.id);
+  function target(d: T, label: ReactNode) {
+    const active = d.id === current.id ? 'page' : undefined;
+    const close = () => drawer.current?.close();
+    return go ? (
+      <button
+        key={d.id}
+        aria-current={active}
+        onClick={() => {
+          close();
+          go(d);
+        }}
+      >
+        {label}
+      </button>
+    ) : (
+      <a key={d.id} aria-current={active} href={'#dokumentasi/' + d.id} onClick={close}>
+        {label}
+      </a>
+    );
+  }
+  const tree = (
+    <>
+      <label className="guide-search">
+        <Search size={15} />
+        <input
+          type="search"
+          aria-label="Cari di daftar panduan"
+          placeholder="Cari panduan…"
+          value={query}
+          onChange={(e) => set(e.target.value)}
+        />
+      </label>
+      <nav aria-label="Daftar panduan" key={query}>
+        {!results.length && <p>Tidak ada panduan yang cocok.</p>}
+        {groups(results).map((group) => (
+          <Branch
+            key={group.name}
+            name={group.name}
+            count={group.items.length}
+            expanded={!!query || norm(group.name) === norm(current.category)}
+          >
+            {group.items.filter((d) => !d.subcategory?.trim()).map((d) => target(d, d.title))}
+            {[...group.children.values()].map((sub) => (
+              <Branch
+                key={'sub' + sub.name}
+                name={sub.name}
+                count={sub.items.length}
+                expanded={!!query || sub.items.some((d) => d.id === current.id)}
+              >
+                {sub.items.map((d) => target(d, d.title))}
+              </Branch>
+            ))}
+          </Branch>
+        ))}
+      </nav>
+    </>
+  );
+  return (
+    <section className="guide-reader">
+      <aside>
+        {back ? (
+          <button className="text-link" onClick={back}>
+            ← Dokumen privat
+          </button>
+        ) : (
+          <a className="text-link" href="#dokumentasi">
+            ← Semua panduan
+          </a>
+        )}
+        {tree}
+      </aside>
+      <dialog
+        ref={drawer}
+        aria-label="Jelajahi panduan"
+        onClick={(e) => {
+          if (e.target === drawer.current) drawer.current.close();
+        }}
+      >
+        <div>
+          <button className="guide-close" onClick={() => drawer.current?.close()}>
+            <X size={16} /> Tutup
+          </button>
+          {tree}
+        </div>
+      </dialog>
+      <article className="article-content">
+        <button className="guide-open" onClick={() => drawer.current?.showModal()}>
+          <Menu size={16} /> Daftar panduan
+        </button>
+        <nav className="guide-crumb" aria-label="Lokasi panduan">
+          {back ? (
+            <button onClick={back}>Dokumen privat</button>
+          ) : (
+            <a href="#dokumentasi">Dokumentasi</a>
+          )}{' '}
+          › {topicName(current)}
+        </nav>
+        {go && <h2>{current.title}</h2>}
+        {!!heads.length && (
+          <details className="guide-toc">
+            <summary>Daftar isi · {heads.length} bagian</summary>
+            {heads.map((h, i) => (
+              <button
+                className={h.tagName === 'H3' ? 'indent' : ''}
+                key={i}
+                onClick={() => {
+                  h.tabIndex = -1;
+                  h.focus({ preventScroll: true });
+                  h.scrollIntoView({ block: 'start' });
+                }}
+              >
+                {h.textContent}
+              </button>
+            ))}
+          </details>
+        )}
+        <div ref={article}>{children}</div>
+        <nav className="guide-pair" aria-label="Panduan dalam kategori yang sama">
+          {[siblings[index - 1], siblings[index + 1]].map(
+            (d, i) =>
+              d &&
+              target(
+                d,
+                <>
+                  <small>{i ? 'Berikutnya →' : '← Sebelumnya'}</small>
+                  {d.title}
+                </>,
+              ),
+          )}
+        </nav>
+      </article>
+    </section>
+  );
+}
