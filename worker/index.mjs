@@ -49,7 +49,7 @@ async function handle(req, env, transport) {
   async function github(path, body, verb = 'GET') {
     const response = await transport(api + path, {
       method: verb,
-      redirect: 'error',
+      redirect: 'manual',
       headers: {
         'User-Agent': 'ipds-admin',
         Authorization: 'Bearer ' + token,
@@ -58,7 +58,7 @@ async function handle(req, env, transport) {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!response.ok) fail(response.status);
+    if (!response.ok) fail(response.status < 400 ? 502 : response.status);
     return response;
   }
   async function access() {
@@ -77,7 +77,7 @@ async function handle(req, env, transport) {
       fail(400);
     const response = await transport('https://github.com/login/oauth/access_token', {
       method: 'POST',
-      redirect: 'error',
+      redirect: 'manual',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
@@ -200,7 +200,7 @@ export function createWorker(transport = fetch) {
           'Content-Type': 'application/json',
           'Cache-Control': 'no-store',
           'Access-Control-Allow-Origin': origin,
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-GitHub-Api-Version',
           'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
           Vary: 'Origin',
         },
