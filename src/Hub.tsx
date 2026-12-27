@@ -246,9 +246,7 @@ export default function Hub() {
         <div className="header-inner">
           <a className="brand" href="#beranda" aria-label="IPDS Digital Hub — Beranda">
             <span className="brand-mark" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+              <img src={import.meta.env.BASE_URL + '6308.png'} alt="" />
             </span>
             <span>
               IPDS<span className="brand-subtitle">Digital Hub</span>
@@ -492,9 +490,7 @@ export default function Hub() {
             </section>
             <section className="closing-note">
               <span className="brand-mark" aria-hidden="true">
-                <i />
-                <i />
-                <i />
+                <img src={import.meta.env.BASE_URL + '6308.png'} alt="" />
               </span>
               <h2>
                 Satu tempat.
@@ -687,9 +683,7 @@ export default function Hub() {
           <div>
             <a href="#beranda" className="brand footer-brand">
               <span className="brand-mark" aria-hidden="true">
-                <i />
-                <i />
-                <i />
+                <img src={import.meta.env.BASE_URL + '6308.png'} alt="" />
               </span>
               IPDS Digital Hub
             </a>
