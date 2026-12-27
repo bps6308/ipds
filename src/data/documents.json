@@ -30,5 +30,13 @@
     "category": "Berbagi pengetahuan",
     "minutes": 3,
     "icon": "book"
+  },
+  {
+    "id": "uji-gambar-ipds-6308-sementara",
+    "title": "Uji gambar IPDS 6308 sementara",
+    "description": "Pengujian sementara unggahan dokumentasi.",
+    "category": "Panduan",
+    "minutes": 3,
+    "icon": "book"
   }
 ]
