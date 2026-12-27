@@ -36,6 +36,12 @@ Klik **Kelola konten** di bagian bawah portal dan masuk dengan GitHub. Hanya aku
 - **Dokumen privat** — buat panduan khusus admin di ruang ini sejak awal. Jangan pernah menaruh data rahasia di artikel publik karena riwayat GitHub tetap tersedia setelah penghapusan.
 - **Kata sandi** — gunakan kata sandi utama yang unik. Buka brankas di perangkat lain dengan akun GitHub dan kata sandi utama yang sama. Jika memakai versi lokal lama, pilih **Buka dan sinkronkan ke D1** di perangkat pertama. Kunci dan buka ulang untuk memuat perubahan terbaru. Simpan cadangan terenkripsi. Jangan menulis kredensial di artikel.
 
-Di editor dokumen publik maupun privat, pilih kategori yang tersedia atau ketik kategori baru. Subkategori bersifat opsional. Misalnya, isi kategori **Infrastruktur TI** dan subkategori **Printer**. Saat kategori berubah, pilih kembali subkategorinya. Daftar pilihan publik dan privat dipisahkan.
+Di editor dokumen publik maupun privat, pilih kategori yang tersedia atau ketik kategori baru. Subkategori bersifat opsional. Gunakan tiga kelompok berikut agar panduan mudah ditemukan.
+
+- **Panduan kerja** untuk petunjuk umum, SOP, dan pelaporan kegiatan.
+- **Data dan diseminasi** untuk pengolahan data, publikasi, dan layanan data.
+- **Aplikasi dan TI** untuk akses akun, aplikasi, perangkat kantor, dan jaringan.
+
+Kosongkan subkategori jika panduan sudah mudah ditemukan. Misalnya, saat panduan printer dan Wi-Fi mulai banyak, kelompokkan keduanya dalam **Aplikasi dan TI › Perangkat dan jaringan**. Saat kategori berubah, pilih kembali subkategorinya. Saran awal sama untuk kedua editor. Kategori tambahan dari dokumen privat hanya muncul di ruang privat.
 
 Klik **Keluar** setelah selesai.

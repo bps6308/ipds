@@ -305,7 +305,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
     else
       openEditor({
         kind: 'doc',
-        item: { id: '', title: '', description: '', category: 'Panduan', minutes: 3, icon: 'book' },
+        item: { id: '', title: '', description: '', category: '', minutes: 3, icon: 'book' },
         body: '',
       });
   }

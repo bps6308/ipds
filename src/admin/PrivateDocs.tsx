@@ -75,7 +75,7 @@ export function PrivateDocs({ session }: { session: Session }) {
                   open({
                     id: crypto.randomUUID(),
                     title: '',
-                    category: 'Umum',
+                    category: '',
                     subcategory: '',
                     body: '',
                     images: {},

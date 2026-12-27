@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groups, matchesGuide, choices } from '../src/lib/topics.ts';
+import { topicOptions, dailyTopics, groups, matchesGuide, choices } from '../src/lib/topics.ts';
 const docs = Array.from({ length: 100 }, (_, i) => ({
   id: String(i),
   title: 'Panduan ' + (i + 1),
@@ -18,4 +18,16 @@ test('100 guides grouped and filtered by category, optional subgroup and title',
   const plain = { ...docs[0], subcategory: undefined };
   assert.equal(groups([plain])[0].children.size, 0);
   assert.equal(matchesGuide(plain, '', 'Kategori 0'), true);
+});
+test('shared suggestions stay compact and private custom topics stay separate', () => {
+  const privateDocs = [
+    { category: 'Aplikasi dan TI', subcategory: 'Internal' },
+    { category: 'Khusus', subcategory: '' },
+  ];
+  assert.equal(topicOptions([]).length, 3);
+  for (const t of dailyTopics) assert.equal(topicOptions([], t.category).length, 2);
+  assert.equal(topicOptions(privateDocs, 'aplikasi dan ti').length, 3);
+  assert.ok(!topicOptions([], 'Aplikasi dan TI').includes('Internal'));
+  assert.ok(!topicOptions([]).includes('Khusus'));
+  assert.equal(groups([{ id: 'a', title: 'a', category: 'Panduan kerja' }]).length, 1);
 });

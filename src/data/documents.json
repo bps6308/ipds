@@ -3,7 +3,7 @@
     "id": "mulai",
     "title": "Cara menggunakan IPDS Digital Hub",
     "description": "Temukan aplikasi, simpan favorit, gunakan tools, dan baca panduan.",
-    "category": "Panduan portal",
+    "category": "Panduan kerja",
     "minutes": 3,
     "icon": "compass"
   },
@@ -11,27 +11,24 @@
     "id": "kualitas-data",
     "title": "Checklist sebelum mengolah data",
     "description": "Langkah sederhana untuk memeriksa dan menjaga kualitas data.",
-    "category": "Pengolahan data",
+    "category": "Data dan diseminasi",
     "minutes": 4,
-    "icon": "check",
-    "subcategory": "Kualitas data"
+    "icon": "check"
   },
   {
     "id": "troubleshooting",
     "title": "Troubleshooting yang terstruktur",
     "description": "Alur pemeriksaan awal saat aplikasi atau koneksi bermasalah.",
-    "category": "Dukungan teknis",
+    "category": "Aplikasi dan TI",
     "minutes": 4,
-    "icon": "wrench",
-    "subcategory": "Troubleshooting"
+    "icon": "wrench"
   },
   {
     "id": "dokumentasi",
     "title": "Dokumentasikan solusi Anda",
     "description": "Ubah penyelesaian masalah menjadi pengetahuan yang bisa dipakai kembali.",
-    "category": "Dukungan teknis",
+    "category": "Panduan kerja",
     "minutes": 3,
-    "icon": "book",
-    "subcategory": "Berbagi pengetahuan"
+    "icon": "book"
   }
 ]

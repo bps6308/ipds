@@ -14,6 +14,24 @@ export function choices(values: (string | undefined)[]) {
   for (const v of values) if (v?.trim() && !out.has(norm(v))) out.set(norm(v), v.trim());
   return [...out.values()];
 }
+// Editor suggestions only. Catalog filters use published documents.
+export const dailyTopics = [
+  { category: 'Panduan kerja', subcategories: ['SOP', 'Pelaporan'] },
+  {
+    category: 'Data dan diseminasi',
+    subcategories: ['Pengolahan data', 'Publikasi dan layanan data'],
+  },
+  { category: 'Aplikasi dan TI', subcategories: ['Aplikasi dan akun', 'Perangkat dan jaringan'] },
+];
+export function topicOptions(items: Topic[], category?: string) {
+  if (category === undefined)
+    return choices([...dailyTopics.map((t) => t.category), ...items.map((d) => d.category)]);
+  const preset = dailyTopics.find((t) => norm(t.category) === norm(category));
+  return choices([
+    ...(preset?.subcategories ?? []),
+    ...items.filter((d) => norm(d.category) === norm(category)).map((d) => d.subcategory),
+  ]);
+}
 export function groups<T extends Guide>(docs: T[]) {
   const branches = new Map<
     string,

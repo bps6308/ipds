@@ -2,6 +2,7 @@ import { useState, useId, useRef, useEffect, type ReactNode } from 'react';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import {
   choices,
+  topicOptions,
   groups,
   norm,
   topicName,
@@ -41,7 +42,7 @@ export function TopicFields({
         />
       </label>
       <datalist id={id + 'cat'}>
-        {choices(items.map((d) => d.category)).map((v) => (
+        {topicOptions(items).map((v) => (
           <option key={v} value={v} />
         ))}
       </datalist>
@@ -57,9 +58,7 @@ export function TopicFields({
         />
       </label>
       <datalist id={id + 'sub'}>
-        {choices(
-          items.filter((d) => norm(d.category) === norm(value.category)).map((d) => d.subcategory),
-        ).map((v) => (
+        {topicOptions(items, value.category).map((v) => (
           <option key={v} value={v} />
         ))}
       </datalist>
