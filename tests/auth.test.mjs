@@ -24,7 +24,11 @@ function setup(t) {
         const statement = db.prepare(sql);
         return {
           bind(...args) {
-            return { first: () => statement.get(...args), run: () => statement.run(...args) };
+            return {
+              all: () => ({ results: statement.all(...args) }),
+              first: () => statement.get(...args),
+              run: () => statement.run(...args),
+            };
           },
         };
       },
@@ -151,4 +155,90 @@ test('admin client publishes a reviewed edit through the worker', async (t) => {
   assert.equal(result.sha, commit);
   assert.equal(state.writes.length, 3);
   assert.deepEqual(state.writes[2].body, { sha: commit, force: false });
+});
+import { unlock } from '../src/lib/vault.ts';
+import { removedMedia } from '../src/lib/content.ts';
+test('private documents and embedded media require current write access and never enter Git', async (t) => {
+  const { state, login, call } = setup(t);
+  const session = await login(),
+    path = '/private/' + crypto.randomUUID();
+  const doc = {
+    version: 0,
+    title: 'internal',
+    body: '![test](media/test.png)',
+    images: {
+      'media/test.png':
+        'data:image/png;base64,' +
+        readFileSync(new URL('./fixtures/pixel.png', import.meta.url), 'base64'),
+    },
+  };
+  assert.equal((await call(path, doc)).status, 401);
+  assert.equal((await call(path, doc, session)).status, 200);
+  assert.equal((await call(path, doc, session)).status, 409);
+  const saved = await (await call(path, undefined, session, 'GET')).json();
+  assert.deepEqual(saved.images, doc.images);
+  assert.equal(
+    (await (await call('/private', undefined, session, 'GET')).json())[0].title,
+    doc.title,
+  );
+  state.allowed = false;
+  assert.equal((await call(path, undefined, session, 'GET')).status, 403);
+  assert.equal((await call(path, { remove: true, version: 1 }, session)).status, 403);
+  state.allowed = true;
+  assert.equal((await call(path, { ...doc, title: 'new', version: 1 }, session)).status, 200);
+  assert.equal((await call(path, { remove: true, version: 1 }, session)).status, 409);
+  assert.equal((await call(path, { remove: true, version: 2 }, session)).status, 200);
+  assert.equal((await call(path, undefined, session, 'GET')).status, 404);
+  assert.deepEqual(state.writes, []);
+});
+test('deleting docs preserves shared and unrelated media and only removes the last reference', () => {
+  const before = {
+    documents: [{ id: 'a' }, { id: 'b' }],
+    articles: { a: '![a](media/one.png) ![b](media/shared.jpg)', b: '![b](media/shared.jpg)' },
+  };
+  const files = {
+    'public/media/one.png': '1',
+    'public/media/shared.jpg': '2',
+    'public/media/other.gif': '3',
+  };
+  assert.deepEqual(removedMedia(before, { ...before, documents: [{ id: 'b' }] }, files), [
+    'public/media/one.png',
+  ]);
+  assert.deepEqual(
+    removedMedia(before, { documents: [], articles: {} }, files),
+    Object.keys(files).slice(0, 2),
+  );
+  assert.deepEqual(removedMedia(before, before, files), []);
+});
+test('worker permits atomic removal of Markdown and its orphaned image', async (t) => {
+  const { call, login, state } = setup(t);
+  const entries = ['src/content/test.md', 'public/media/test.png'].map((path) => ({
+    path,
+    mode: '100644',
+    type: 'blob',
+    sha: null,
+  }));
+  const response = await call(
+    '/api' + root + '/git/trees',
+    { base_tree: base, tree: entries },
+    await login(),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(state.writes[0].body.tree, entries);
+});
+test('local vault encrypts all fields and rejects wrong master or modified data', async () => {
+  const key = 'example test passphrase',
+    entries = [
+      { id: '1', name: 'service-name', user: 'example-user', password: 'hidden-password' },
+    ];
+  const vault = await unlock(key),
+    data = await vault.seal(entries);
+  for (const value of [key, entries[0].name, entries[0].user, entries[0].password])
+    assert.ok(!data.includes(value));
+  assert.notEqual(data, await vault.seal(entries));
+  assert.deepEqual((await unlock(key, data)).items, entries);
+  await assert.rejects(unlock('different passphrase', data));
+  const changed = JSON.parse(data);
+  changed.data = (changed.data[0] === 'a' ? 'b' : 'a') + changed.data.slice(1);
+  await assert.rejects(unlock(key, JSON.stringify(changed)));
 });

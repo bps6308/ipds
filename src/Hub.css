@@ -1812,3 +1812,22 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+.ipds-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 24px auto;
+  font-size: 13px;
+}
+.ipds-pager button,
+.space-tabs button {
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.ipds-pager button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

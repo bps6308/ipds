@@ -1,0 +1,192 @@
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Pages } from '@/components/Pages';
+import { MarkdownContent } from '@/components/MarkdownContent';
+import { privateRequest, type Session } from '@/lib/auth';
+import { prepareImage } from '@/lib/content';
+type Summary = { id: string; title: string; version: number };
+type Doc = Summary & { body: string; images: Record<string, string> };
+export function PrivateDocs({ session }: { session: Session }) {
+  const [rows, setRows] = useState<Summary[]>([]),
+    [doc, setDoc] = useState<Doc | null>(null),
+    [preview, setPreview] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [refresh, reload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    privateRequest<Summary[]>(session)
+      .then((items) => {
+        if (active) setRows(items);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session, refresh]);
+  async function run(fn: () => Promise<void>) {
+    setError('');
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Proses gagal');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function open(value: Doc | null, view = false) {
+    setDoc(value);
+    setPreview(view);
+  }
+  async function save(value: Doc | Summary, remove = false) {
+    if (remove && !confirm('Hapus dokumen privat beserta gambarnya: ' + value.title + '?')) return;
+    await run(async () => {
+      await privateRequest(
+        session,
+        value.id,
+        remove ? { remove: true, version: value.version } : value,
+      );
+      open(null);
+      reload((n) => n + 1);
+    });
+  }
+  return (
+    <section className="secure-panel">
+      <h2>Dokumen privat</h2>
+      <p>
+        Semua admin dengan izin tulis dapat membaca dan mengedit. Disimpan di Cloudflare D1,
+        terpisah dari GitHub dan pencarian publik. Gunakan ruang Kata sandi untuk kredensial.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <fieldset disabled={busy}>
+        {!doc ? (
+          <>
+            <div className="secure-actions">
+              <Button
+                onClick={() =>
+                  open({ id: crypto.randomUUID(), title: '', body: '', images: {}, version: 0 })
+                }
+              >
+                Tambah dokumen privat
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setError('');
+                  reload((n) => n + 1);
+                }}
+              >
+                Muat ulang
+              </Button>
+            </div>
+            {!rows.length && <p>Belum ada dokumen yang dimuat.</p>}
+            <Pages items={rows}>
+              {(items) =>
+                items.map((d) => (
+                  <div className="secure-row" key={d.id}>
+                    <strong>{d.title}</strong>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        run(async () => open(await privateRequest<Doc>(session, d.id), true))
+                      }
+                    >
+                      Buka
+                    </Button>
+                    <Button variant="ghost" onClick={() => save(d, true)}>
+                      Hapus
+                    </Button>
+                  </div>
+                ))
+              }
+            </Pages>
+          </>
+        ) : (
+          <>
+            {preview ? (
+              <article className="article-content">
+                <h2>{doc.title}</h2>
+                <MarkdownContent media={doc.images} privateOnly>
+                  {doc.body}
+                </MarkdownContent>
+              </article>
+            ) : (
+              <>
+                <label>
+                  Judul privat
+                  <Input
+                    maxLength={150}
+                    value={doc.title}
+                    onChange={(e) => setDoc({ ...doc, title: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Isi dokumentasi (Markdown)
+                  <textarea
+                    rows={10}
+                    maxLength={80000}
+                    value={doc.body}
+                    onChange={(e) => setDoc({ ...doc, body: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Tambahkan gambar privat · total maksimal 1 MB
+                  <input
+                    type="file"
+                    accept="image/png,image/gif,image/jpeg,image/webp"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      void run(async () => {
+                        const image = await prepareImage(file);
+                        const images = {
+                          ...doc.images,
+                          [image.path]: 'data:' + image.mime + ';base64,' + image.base64,
+                        };
+                        if (JSON.stringify(images).length > 1335000)
+                          throw Error('Total gambar maksimal 1 MB.');
+                        setDoc({
+                          ...doc,
+                          images,
+                          body: doc.body + '\n\n![Gambar](' + image.path + ')',
+                        });
+                      });
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            <div className="secure-actions">
+              <Button variant="outline" onClick={() => setPreview(!preview)}>
+                {preview ? 'Edit' : 'Preview'}
+              </Button>
+              {preview && (
+                <Button
+                  disabled={!doc.title.trim() || !doc.body.trim()}
+                  onClick={() =>
+                    save({
+                      ...doc,
+                      images: Object.fromEntries(
+                        Object.entries(doc.images).filter(([key]) => doc.body.includes(key)),
+                      ),
+                    })
+                  }
+                >
+                  Simpan privat
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => open(null)}>
+                Kembali tanpa menyimpan
+              </Button>
+            </div>
+          </>
+        )}
+      </fieldset>
+    </section>
+  );
+}

@@ -3,6 +3,7 @@ import {
   decodeText,
   MEDIA_PATTERN,
   referencedImages,
+  removedMedia,
   validRepository,
   validateContent,
 } from './content.ts';
@@ -182,6 +183,8 @@ export class GitHubContentClient {
     for (const path of Object.keys(before))
       if (!(path in after) && remote.files[path])
         treeEntries.push({ path, mode: '100644', type: 'blob', sha: null });
+    const removed = removedMedia(remote.content, content, remote.files);
+    for (const path of removed) treeEntries.push({ path, mode: '100644', type: 'blob', sha: null });
     const used = referencedImages(content, images);
     const references = content.documents.flatMap(
       (d) => content.articles[d.id].match(/media\/[a-z0-9-]+\.(?:png|jpg|webp|gif)/g) || [],
@@ -243,6 +246,7 @@ export class GitHubContentClient {
       ...remote.media,
       ...Object.fromEntries(used.map((i) => [i.path, `data:${i.mime};base64,${i.base64}`])),
     };
+    for (const path of removed) delete media[path.slice(7)];
     const files = { ...remote.files };
     for (const entry of treeEntries) {
       if (entry.sha === null) delete files[entry.path];

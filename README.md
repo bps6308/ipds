@@ -77,7 +77,7 @@ Semua perubahan katalog, artikel, dan gambar baru masuk dalam satu commit. File 
 
 Jika koneksi terputus saat memperbarui branch, admin menyimpan SHA commit yang sedang diproses dan mengunci pengeditan. Klik **Periksa status simpan** untuk memastikan hasil sebelum mencoba kembali. Setelah reload, hubungkan repositori asal terlebih dahulu untuk melanjutkan pemeriksaan.
 
-**Hapus** menghapus entri dari draf setelah konfirmasi; penghapusan situs baru berlaku setelah commit dan deployment. Gambar lama di repositori tidak dihapus otomatis karena bisa digunakan oleh artikel lain. Gambar baru yang tidak dirujuk artikel tidak ikut diterbitkan. Gunakan **Batalkan perubahan draf** untuk kembali ke versi dasar, atau **Ekspor draf** untuk cadangan JSON termasuk gambar.
+**Hapus** menghapus entri dari draf setelah konfirmasi; penghapusan situs baru berlaku setelah commit dan deployment. Saat dokumen dihapus, gambar lokal yang tidak dirujuk oleh artikel tersisa ikut dihapus dalam commit yang sama. Periksa daftar gambar di preview. File pada riwayat Git tetap ada. Gambar baru yang tidak dirujuk artikel tidak ikut diterbitkan. Gunakan **Batalkan perubahan draf** untuk kembali ke versi dasar, atau **Ekspor draf** untuk cadangan JSON termasuk gambar.
 
 GitHub memvalidasi identitas dan izin tulis akun. GitHub juga memeriksa izin token saat commit. Halaman statis dan kode tetap publik. Draf lokal dipisah per ID GitHub, tetapi tidak terenkripsi. Gunakan profil browser pribadi. Draf lama tanpa akun tetap di IndexedDB dan tidak dibuka otomatis. Tombol Keluar, pindah halaman atau refresh mengakhiri sesi tanpa mencabut token di GitHub. Keberhasilan commit belum berarti deployment telah selesai.
 
@@ -104,3 +104,10 @@ Referensi: [Tekun](https://tekun.app/). Diterapkan sebagai palet kertas/krem, ak
 Teknologi: React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Lucide, dan React Markdown. Integrasi AI belum termasuk tahap ini.
 
 Referensi konfigurasi: [shadcn/ui untuk Vite](https://ui.shadcn.com/docs/installation/vite) dan [deployment Vite](https://vite.dev/guide/static-deploy).
+
+
+## Ruang khusus admin
+
+- Daftar aplikasi dan dokumentasi menampilkan 10 entri per halaman sesudah penyaringan.
+- Dokumen privat dibuat terpisah sejak awal. API Worker memeriksa izin tulis setiap kali membaca atau mengubah isi. Dokumen, judul, dan lampirannya berada di tabel D1 private_docs. Pengelola database juga dapat mengaksesnya. Tidak ada salinan dalam Git, draf publik, atau ekspor JSON publik. Menyalin dokumen publik ke ruang ini tidak menghapus riwayat publik. Gambar disimpan per dokumen, total 1 MB. Gunakan tombol Simpan privat setelah preview sebelum pindah tab admin.
+- Brankas lokal menyimpan data terenkripsi AES-GCM dengan kunci dari PBKDF2-SHA256, 600.000 iterasi, garam acak per brankas dan IV baru setiap kali menyimpan. Cadangan JSON terenkripsi bisa dibuka di profil browser baru dengan kata sandi utama. Tidak tersedia pemulihan tanpa kata sandi, sinkronisasi, atau audit independen. Semua proyek di origin yang sama harus tepercaya. Gunakan pengelola kredensial khusus untuk akun penting.

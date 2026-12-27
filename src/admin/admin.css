@@ -965,3 +965,77 @@
 .admin-login [role='alert'] {
   color: var(--destructive);
 }
+.space-tabs,
+.secure-actions,
+.secure-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.space-tabs {
+  margin: 0 0 24px;
+  font-size: 14px;
+}
+.space-tabs [aria-pressed='true'] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.secure-panel {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: clamp(15px, 4vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.secure-panel h2 {
+  font-size: 24px;
+  font-weight: 550;
+}
+.secure-panel > p {
+  font-size: 14px;
+  color: var(--ink-light);
+  margin: 10px 0 18px;
+}
+.secure-panel form,
+.secure-panel fieldset,
+.secure-panel label {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  font-size: 14px;
+  justify-items: stretch;
+}
+.secure-panel label {
+  gap: 6px;
+}
+.secure-panel textarea,
+.secure-panel input[type='file'] {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  max-width: 100%;
+  width: 100%;
+}
+.secure-panel textarea {
+  font-family: monospace;
+}
+.secure-row {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.secure-row strong {
+  flex: 1;
+  min-width: 110px;
+}
+.secure-panel [role='alert'] {
+  color: var(--destructive);
+}
+.secure-panel fieldset > button {
+  justify-self: start;
+}
+.deleted-preview {
+  overflow-wrap: anywhere;
+}

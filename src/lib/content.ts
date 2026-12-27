@@ -235,3 +235,21 @@ export async function prepareImage(file: File): Promise<UploadedImage> {
     base64: bytesBase64(bytes),
   };
 }
+export function removedMedia(
+  before: ContentSnapshot,
+  after: ContentSnapshot,
+  files: Record<string, string>,
+) {
+  const remaining = after.documents.map((d) => after.articles[d.id]).join('\n');
+  const deleted = before.documents
+    .filter((d) => !after.documents.some((a) => a.id === d.id))
+    .map((d) => before.articles[d.id])
+    .join('\n');
+  return Object.keys(files).filter(
+    (path) =>
+      path.startsWith('public/media/') &&
+      MEDIA_PATTERN.test(path.slice(7)) &&
+      deleted.includes(path.slice(7)) &&
+      !remaining.includes(path.slice(7)),
+  );
+}

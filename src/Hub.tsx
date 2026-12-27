@@ -1,3 +1,4 @@
+import { Pages } from '@/components/Pages';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
@@ -572,7 +573,11 @@ export default function Hub() {
                 <p className="result-count" aria-live="polite">
                   {filteredApps.length} aplikasi{category !== 'Semua' ? ` · ${category}` : ''}
                 </p>
-                <div className="app-grid">{filteredApps.map((app) => renderAppCard({ app }))}</div>
+                <Pages key={JSON.stringify([page, category, query])} items={filteredApps}>
+                  {(rows) => (
+                    <div className="app-grid">{rows.map((app) => renderAppCard({ app }))}</div>
+                  )}
+                </Pages>
                 {!filteredApps.length && (
                   <div className="empty-state">
                     <Star size={30} />
@@ -646,26 +651,32 @@ export default function Hub() {
                 </section>
               ) : (
                 <section className="catalog-section">
-                  <div className="docs-grid">
-                    {documents.map((doc, i) => (
-                      <a key={doc.id} href={`#dokumentasi/${doc.id}`} className="document-card">
-                        <div className="card-top">
-                          <span className="icon-tile orange">
-                            <Icon name={doc.icon} />
-                          </span>
-                          <span className="doc-number">0{i + 1}</span>
-                        </div>
-                        <span className="small muted">
-                          {doc.category} · {doc.minutes} menit
-                        </span>
-                        <h2>{doc.title}</h2>
-                        <p>{doc.description}</p>
-                        <span className="text-link">
-                          Baca panduan <ArrowRight size={16} />
-                        </span>
-                      </a>
-                    ))}
-                  </div>
+                  <Pages items={documents}>
+                    {(rows, start) => (
+                      <div className="docs-grid">
+                        {rows.map((doc, i) => (
+                          <a key={doc.id} href={`#dokumentasi/${doc.id}`} className="document-card">
+                            <div className="card-top">
+                              <span className="icon-tile orange">
+                                <Icon name={doc.icon} />
+                              </span>
+                              <span className="doc-number">
+                                {String(start + i + 1).padStart(2, '0')}
+                              </span>
+                            </div>
+                            <span className="small muted">
+                              {doc.category} · {doc.minutes} menit
+                            </span>
+                            <h2>{doc.title}</h2>
+                            <p>{doc.description}</p>
+                            <span className="text-link">
+                              Baca panduan <ArrowRight size={16} />
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </Pages>
                 </section>
               ))}
           </>

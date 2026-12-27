@@ -5,14 +5,17 @@ import './MarkdownContent.css';
 export function MarkdownContent({
   children,
   media = {},
+  privateOnly = false,
 }: {
   children: string;
+  privateOnly?: boolean;
   media?: Record<string, string>;
 }) {
   return (
     <ReactMarkdown
       urlTransform={(url, key) => {
         if (key === 'src') {
+          if (privateOnly) return MEDIA_PATTERN.test(url) ? media[url] || '' : '';
           if (MEDIA_PATTERN.test(url)) return media[url] || `${import.meta.env.BASE_URL}${url}`;
           return url.startsWith('https://') ? url : '';
         }
@@ -20,7 +23,14 @@ export function MarkdownContent({
       }}
       components={{
         img: ({ src, alt, title }) => (
-          <img src={src} alt={alt || ''} title={title} loading="lazy" decoding="async" />
+          <img
+            referrerPolicy="no-referrer"
+            src={src}
+            alt={alt || ''}
+            title={title}
+            loading="lazy"
+            decoding="async"
+          />
         ),
         a: ({ href, children: text }) => (
           <a

@@ -3,3 +3,7 @@ CREATE TABLE IF NOT EXISTS sessions (
  head TEXT, tree TEXT, prepared TEXT
 );
 CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS private_docs (
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, images TEXT NOT NULL,
+ version INTEGER NOT NULL, updated INTEGER NOT NULL
+);

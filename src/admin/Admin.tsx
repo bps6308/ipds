@@ -1,3 +1,7 @@
+import { Pages } from '@/components/Pages';
+import { PrivateDocs } from './PrivateDocs';
+import { Vault } from './Vault';
+import { removedMedia } from '@/lib/content';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -178,6 +182,7 @@ export default function Admin() {
 function Workspace({ session, logout }: { session: Session; logout: () => void }) {
   const [draft, setDraft] = useState<AdminDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
+  const [space, setSpace] = useState('Konten publik');
   const [section, setSection] = useState<'app' | 'doc'>('app');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -589,6 +594,9 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
         <LoaderCircle className="spin" size={20} /> Memuat draf admin…
       </div>
     );
+  const cleanup = draft.remote
+    ? removedMedia(draft.remote.content, draft.content, draft.remote.files)
+    : [];
   const rows =
     section === 'app'
       ? draft.content.applications.map((a) => ({
@@ -641,248 +649,278 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
           </Button>
         </div>
       </div>
-      <div className="admin-flow">
-        <span>
-          <Pencil size={15} />
-          1. Edit draf
-        </span>
-        <span>
-          <Eye size={15} />
-          2. Preview perubahan
-        </span>
-        <span>
-          <CloudUpload size={15} />
-          3. Simpan ke GitHub
-        </span>
-      </div>
-      {error && (
-        <p className="error-message admin-feedback" role="alert">
-          {error}
-        </p>
-      )}
-      {(message || busy) && (
-        <p className="admin-feedback admin-message" role="status">
-          {busy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}
-          {busy || message}
-        </p>
-      )}
-      {successSha && draft.remote && (
-        <a
-          className="text-link commit-link"
-          target="_blank"
-          rel="noopener noreferrer"
-          href={`https://github.com/${draft.remote.repository.owner}/${draft.remote.repository.repo}/commit/${successSha}`}
-        >
-          Lihat commit {successSha.slice(0, 7)}
-          <ArrowUpRight size={14} />
-        </a>
-      )}
-      {draft.pendingCommit && (
-        <div className="pending-notice">
-          <strong>Ada proses simpan yang perlu diperiksa.</strong>
-          <p>Draf dikunci agar commit yang sama tidak diterbitkan berulang.</p>
-          <Button onClick={() => void recover()} disabled={!!busy}>
-            Periksa status simpan
-          </Button>
-        </div>
-      )}
-      <div className="admin-layout">
-        <div className="admin-main">
-          <div className="admin-toolbar">
-            <div className="filter-tabs" role="group" aria-label="Jenis konten admin">
-              <button
-                className={section === 'app' ? 'selected' : ''}
-                aria-pressed={section === 'app'}
-                onClick={() => {
-                  setSection('app');
-                  setQuery('');
-                }}
-              >
-                Aplikasi <span>{draft.content.applications.length}</span>
-              </button>
-              <button
-                className={section === 'doc' ? 'selected' : ''}
-                aria-pressed={section === 'doc'}
-                onClick={() => {
-                  setSection('doc');
-                  setQuery('');
-                }}
-              >
-                Dokumentasi <span>{draft.content.documents.length}</span>
-              </button>
-            </div>
-            <Button
-              className="primary-button"
-              onClick={create}
-              disabled={!!busy || !!draft.pendingCommit}
-            >
-              <Plus size={15} />
-              Tambah {section === 'app' ? 'aplikasi' : 'dokumen'}
-            </Button>
+      <nav className="space-tabs" aria-label="Ruang admin">
+        {['Konten publik', 'Dokumen privat', 'Kata sandi'].map((name) => (
+          <button
+            key={name}
+            disabled={!!busy}
+            aria-pressed={space === name}
+            onClick={() => setSpace(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </nav>
+      {space === 'Dokumen privat' ? (
+        <PrivateDocs session={session} />
+      ) : space === 'Kata sandi' ? (
+        <Vault account={session.id} />
+      ) : (
+        <>
+          <div className="admin-flow">
+            <span>
+              <Pencil size={15} />
+              1. Edit draf
+            </span>
+            <span>
+              <Eye size={15} />
+              2. Preview perubahan
+            </span>
+            <span>
+              <CloudUpload size={15} />
+              3. Simpan ke GitHub
+            </span>
           </div>
-          <div className="admin-filter">
-            <Search size={16} />
-            <Input
-              aria-label="Cari konten admin"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari nama atau kategori…"
-            />
-          </div>
-          <div className="admin-list">
-            {matching.map((row) => {
-              const change = changes.find(
-                (c) =>
-                  c.id === row.id && c.kind === (section === 'app' ? 'Aplikasi' : 'Dokumentasi'),
-              );
-              return (
-                <div className="admin-list-row" key={row.id}>
-                  <span className="icon-tile orange">
-                    {section === 'app' ? <FileText size={18} /> : <BookOpen size={18} />}
-                  </span>
-                  <div className="admin-row-copy">
-                    <div>
-                      <strong>{row.title}</strong>
-                      {change && <span className="change-label">{change.action}</span>}
-                    </div>
-                    <small>
-                      {row.category} · {row.id}
-                    </small>
-                    <p>{row.description}</p>
-                  </div>
-                  <div className="admin-row-actions">
-                    <Button
-                      aria-label={`Edit ${row.title}`}
-                      variant="outline"
-                      size="icon"
-                      disabled={!!busy || !!draft.pendingCommit}
-                      onClick={() =>
-                        section === 'app'
-                          ? openEditor({
-                              kind: 'app',
-                              originalId: row.id,
-                              item: structuredClone(
-                                draft.content.applications.find((a) => a.id === row.id)!,
-                              ),
-                            })
-                          : openEditor({
-                              kind: 'doc',
-                              originalId: row.id,
-                              item: structuredClone(
-                                draft.content.documents.find((d) => d.id === row.id)!,
-                              ),
-                              body: draft.content.articles[row.id],
-                            })
-                      }
-                    >
-                      <Pencil size={14} />
-                    </Button>
-                    <Button
-                      aria-label={`Hapus ${row.title}`}
-                      variant="ghost"
-                      size="icon"
-                      disabled={!!busy || !!draft.pendingCommit}
-                      onClick={() => remove(section, row.id, row.title)}
-                    >
-                      <Trash2 size={15} />
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-            {!matching.length && (
-              <div className="empty-state">
-                <FileText size={25} />
-                <h2>{query ? 'Tidak ada konten yang cocok.' : 'Mulai konten pertama Anda.'}</h2>
-                <p>{query ? 'Coba kata kunci lain.' : 'Klik Tambah untuk membuat konten baru.'}</p>
-              </div>
-            )}
-          </div>
-          <p className="admin-local-note">
-            <ShieldCheck size={14} /> Draf browser dan konten situs terpisah. Edit formulir perlu
-            diterapkan ke draf terlebih dahulu.
-          </p>
-        </div>
-        <aside className="admin-summary">
-          <div className="eyebrow">SEBELUM DITERBITKAN</div>
-          <h2>{changes.length} perubahan</h2>
-          <p>
-            {dirty
-              ? 'Periksa setiap perubahan sebelum menyimpannya ke GitHub.'
-              : 'Belum ada perubahan dari versi dasar draf.'}
-          </p>
-          <div className="change-list">
-            {changes.map((c) => (
-              <div key={`${c.kind}-${c.id}`}>
-                <span className={`change-label ${c.action === 'Hapus' ? 'removed' : ''}`}>
-                  {c.action}
-                </span>
-                <span>
-                  {c.title}
-                  <small>{c.kind}</small>
-                </span>
-              </div>
-            ))}
-          </div>
-          {images.length > 0 && (
-            <p className="small muted">{images.length} gambar baru akan disertakan.</p>
+          {error && (
+            <p className="error-message admin-feedback" role="alert">
+              {error}
+            </p>
           )}
-          <Button
-            className="primary-button"
-            onClick={() => {
-              setAcknowledged(false);
-              setReviewOpen(true);
-            }}
-            disabled={!dirty || !!busy || !!draft.pendingCommit || editorDirty}
-          >
-            <Eye size={15} />
-            Preview perubahan
-          </Button>
-          <Button variant="outline" onClick={exportDraft} disabled={!!busy}>
-            <Download size={14} />
-            Ekspor draf
-          </Button>
-          <label className={`admin-import ${busy || draft.pendingCommit ? 'disabled' : ''}`}>
-            Impor draf
-            <input
-              aria-label="Impor draf JSON"
-              type="file"
-              accept=".json,application/json"
-              disabled={!!busy || !!draft.pendingCommit}
-              onChange={(e) => {
-                void importDraft(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={(!dirty && !draft.images.length) || !!busy || !!draft.pendingCommit}
-            onClick={() =>
-              ask({
-                title: 'Batalkan seluruh perubahan draf?',
-                description:
-                  'Draf akan dikembalikan ke versi dasar terakhir. Semua perubahan konten dan gambar baru pada draf akan dilepas.',
-                destructive: true,
-                action: async () => {
-                  await persist({ ...draft, content: cloneContent(draft.baseline), images: [] });
-                  setEditor(null);
-                  setMessage('Draf dikembalikan ke versi dasar.');
-                },
-              })
-            }
-          >
-            Batalkan perubahan draf
-          </Button>
-          <small className="summary-hint">
-            {connected
-              ? 'Target simpan mengikuti repositori dan branch yang terhubung.'
-              : 'Hubungkan GitHub untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
-          </small>
-        </aside>
-      </div>
-
+          {(message || busy) && (
+            <p className="admin-feedback admin-message" role="status">
+              {busy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}
+              {busy || message}
+            </p>
+          )}
+          {successSha && draft.remote && (
+            <a
+              className="text-link commit-link"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={`https://github.com/${draft.remote.repository.owner}/${draft.remote.repository.repo}/commit/${successSha}`}
+            >
+              Lihat commit {successSha.slice(0, 7)}
+              <ArrowUpRight size={14} />
+            </a>
+          )}
+          {draft.pendingCommit && (
+            <div className="pending-notice">
+              <strong>Ada proses simpan yang perlu diperiksa.</strong>
+              <p>Draf dikunci agar commit yang sama tidak diterbitkan berulang.</p>
+              <Button onClick={() => void recover()} disabled={!!busy}>
+                Periksa status simpan
+              </Button>
+            </div>
+          )}
+          <div className="admin-layout">
+            <div className="admin-main">
+              <div className="admin-toolbar">
+                <div className="filter-tabs" role="group" aria-label="Jenis konten admin">
+                  <button
+                    className={section === 'app' ? 'selected' : ''}
+                    aria-pressed={section === 'app'}
+                    onClick={() => {
+                      setSection('app');
+                      setQuery('');
+                    }}
+                  >
+                    Aplikasi <span>{draft.content.applications.length}</span>
+                  </button>
+                  <button
+                    className={section === 'doc' ? 'selected' : ''}
+                    aria-pressed={section === 'doc'}
+                    onClick={() => {
+                      setSection('doc');
+                      setQuery('');
+                    }}
+                  >
+                    Dokumentasi <span>{draft.content.documents.length}</span>
+                  </button>
+                </div>
+                <Button
+                  className="primary-button"
+                  onClick={create}
+                  disabled={!!busy || !!draft.pendingCommit}
+                >
+                  <Plus size={15} />
+                  Tambah {section === 'app' ? 'aplikasi' : 'dokumen'}
+                </Button>
+              </div>
+              <div className="admin-filter">
+                <Search size={16} />
+                <Input
+                  aria-label="Cari konten admin"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari nama atau kategori…"
+                />
+              </div>
+              <div className="admin-list">
+                <Pages key={section + query} items={matching}>
+                  {(subset) =>
+                    subset.map((row) => {
+                      const change = changes.find(
+                        (c) =>
+                          c.id === row.id &&
+                          c.kind === (section === 'app' ? 'Aplikasi' : 'Dokumentasi'),
+                      );
+                      return (
+                        <div className="admin-list-row" key={row.id}>
+                          <span className="icon-tile orange">
+                            {section === 'app' ? <FileText size={18} /> : <BookOpen size={18} />}
+                          </span>
+                          <div className="admin-row-copy">
+                            <div>
+                              <strong>{row.title}</strong>
+                              {change && <span className="change-label">{change.action}</span>}
+                            </div>
+                            <small>
+                              {row.category} · {row.id}
+                            </small>
+                            <p>{row.description}</p>
+                          </div>
+                          <div className="admin-row-actions">
+                            <Button
+                              aria-label={`Edit ${row.title}`}
+                              variant="outline"
+                              size="icon"
+                              disabled={!!busy || !!draft.pendingCommit}
+                              onClick={() =>
+                                section === 'app'
+                                  ? openEditor({
+                                      kind: 'app',
+                                      originalId: row.id,
+                                      item: structuredClone(
+                                        draft.content.applications.find((a) => a.id === row.id)!,
+                                      ),
+                                    })
+                                  : openEditor({
+                                      kind: 'doc',
+                                      originalId: row.id,
+                                      item: structuredClone(
+                                        draft.content.documents.find((d) => d.id === row.id)!,
+                                      ),
+                                      body: draft.content.articles[row.id],
+                                    })
+                              }
+                            >
+                              <Pencil size={14} />
+                            </Button>
+                            <Button
+                              aria-label={`Hapus ${row.title}`}
+                              variant="ghost"
+                              size="icon"
+                              disabled={!!busy || !!draft.pendingCommit}
+                              onClick={() => remove(section, row.id, row.title)}
+                            >
+                              <Trash2 size={15} />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  }
+                </Pages>
+                {!matching.length && (
+                  <div className="empty-state">
+                    <FileText size={25} />
+                    <h2>{query ? 'Tidak ada konten yang cocok.' : 'Mulai konten pertama Anda.'}</h2>
+                    <p>
+                      {query ? 'Coba kata kunci lain.' : 'Klik Tambah untuk membuat konten baru.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <p className="admin-local-note">
+                <ShieldCheck size={14} /> Draf browser dan konten situs terpisah. Edit formulir
+                perlu diterapkan ke draf terlebih dahulu.
+              </p>
+            </div>
+            <aside className="admin-summary">
+              <div className="eyebrow">SEBELUM DITERBITKAN</div>
+              <h2>{changes.length} perubahan</h2>
+              <p>
+                {dirty
+                  ? 'Periksa setiap perubahan sebelum menyimpannya ke GitHub.'
+                  : 'Belum ada perubahan dari versi dasar draf.'}
+              </p>
+              <div className="change-list">
+                {changes.map((c) => (
+                  <div key={`${c.kind}-${c.id}`}>
+                    <span className={`change-label ${c.action === 'Hapus' ? 'removed' : ''}`}>
+                      {c.action}
+                    </span>
+                    <span>
+                      {c.title}
+                      <small>{c.kind}</small>
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {images.length > 0 && (
+                <p className="small muted">{images.length} gambar baru akan disertakan.</p>
+              )}
+              <Button
+                className="primary-button"
+                onClick={() => {
+                  setAcknowledged(false);
+                  setReviewOpen(true);
+                }}
+                disabled={!dirty || !!busy || !!draft.pendingCommit || editorDirty}
+              >
+                <Eye size={15} />
+                Preview perubahan
+              </Button>
+              <Button variant="outline" onClick={exportDraft} disabled={!!busy}>
+                <Download size={14} />
+                Ekspor draf
+              </Button>
+              <label className={`admin-import ${busy || draft.pendingCommit ? 'disabled' : ''}`}>
+                Impor draf
+                <input
+                  aria-label="Impor draf JSON"
+                  type="file"
+                  accept=".json,application/json"
+                  disabled={!!busy || !!draft.pendingCommit}
+                  onChange={(e) => {
+                    void importDraft(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={(!dirty && !draft.images.length) || !!busy || !!draft.pendingCommit}
+                onClick={() =>
+                  ask({
+                    title: 'Batalkan seluruh perubahan draf?',
+                    description:
+                      'Draf akan dikembalikan ke versi dasar terakhir. Semua perubahan konten dan gambar baru pada draf akan dilepas.',
+                    destructive: true,
+                    action: async () => {
+                      await persist({
+                        ...draft,
+                        content: cloneContent(draft.baseline),
+                        images: [],
+                      });
+                      setEditor(null);
+                      setMessage('Draf dikembalikan ke versi dasar.');
+                    },
+                  })
+                }
+              >
+                Batalkan perubahan draf
+              </Button>
+              <small className="summary-hint">
+                {connected
+                  ? 'Target simpan mengikuti repositori dan branch yang terhubung.'
+                  : 'Hubungkan GitHub untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
+              </small>
+            </aside>
+          </div>
+        </>
+      )}
       <Dialog
         open={editor !== null}
         onOpenChange={(open) => {
@@ -1237,6 +1275,11 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
             </DialogDescription>
           </DialogHeader>
           <div className="review-content">
+            {!!cleanup.length && (
+              <p className="deleted-preview">
+                Gambar yang ikut dihapus ({cleanup.length}): {cleanup.join(', ')}
+              </p>
+            )}
             {changes.map((change) => (
               <section className="review-change" key={`${change.kind}-${change.id}`}>
                 <div className="review-change-header">
@@ -1249,8 +1292,8 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                 </div>
                 {change.action === 'Hapus' ? (
                   <p className="deleted-preview">
-                    Konten ini akan dihapus dari portal. Gambar yang sudah ada di repositori tetap
-                    disimpan agar tidak merusak artikel lain.
+                    Konten ini akan dihapus dari portal. Gambar yang masih digunakan artikel lain
+                    tetap disimpan.
                   </p>
                 ) : change.kind === 'Aplikasi' ? (
                   (() => {

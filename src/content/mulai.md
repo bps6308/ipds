@@ -1,20 +1,37 @@
-# Mulai dari sini
+# Cara menggunakan IPDS Digital Hub
 
-IPDS Digital Hub adalah pintu akses aplikasi, utilitas, dan dokumentasi pendukung pekerjaan IPDS BPS Kabupaten Hulu Sungai Utara.
+Mulai dari menu **Aplikasi** untuk membuka layanan BPS, **Tools** untuk mengolah teks dan data, atau **Dokumentasi** untuk membaca panduan. Anda tidak perlu masuk untuk menggunakan fitur publik.
 
-## Temukan yang Anda butuhkan
+## Menemukan layanan
 
-- **Aplikasi:** buka layanan BPS melalui tautan yang dikelompokkan berdasarkan fungsi.
-- **Tools:** rapikan JSON, periksa CSV, dan bersihkan teks langsung di browser.
-- **Dokumentasi:** baca panduan singkat untuk pekerjaan sehari-hari.
-- **Favorit:** klik ikon bintang pada aplikasi untuk menyimpannya di browser ini.
+1. Tekan **Ctrl + K** di Windows atau **⌘ + K** di Mac. Di ponsel, ketuk ikon pencarian.
+2. Ketik nama layanan, misalnya **SIRUSA**. Pilih hasil yang sesuai untuk membuka layanan.
+3. Untuk menjelajah berdasarkan kategori, buka [Aplikasi](#aplikasi) lalu pilih kategori yang diinginkan. Pilih **Semua** untuk menghapus filter.
 
-Gunakan pencarian di bagian atas atau tekan **Ctrl+K** (Mac: **⌘K**) untuk mencari aplikasi, tools, dan judul panduan.
+Klik bintang pada kartu aplikasi untuk menyimpannya di [Favorit](#favorit). Klik kembali untuk menghapusnya dari daftar. Favorit tersimpan di browser dan perangkat yang Anda gunakan.
 
-## Menggunakan tools
+## Memeriksa data dengan Tools
 
-Pilih tool, tempelkan masukan, lalu jalankan prosesnya. Untuk CSV, pilih pemisah sesuai berkas Anda. Baris pertama dibaca sebagai nama kolom; nomor baris pada hasil pemeriksaan menghitung header sebagai baris 1.
+Buka [Tools](#tools) dan pilih alat sesuai kebutuhan.
 
-Pemrosesan tools berlangsung di browser tanpa mengunggah masukan ke server. Tombol salin dan unduh tersedia untuk hasil JSON serta teks.
+- **JSON Formatter** memeriksa dan merapikan struktur JSON.
+- **CSV Inspector** memeriksa isi tabel. Pilih pemisah yang sesuai dengan berkas. Baris pertama dianggap sebagai nama kolom.
+- **Text Cleaner** merapikan spasi dan baris kosong.
 
-Portal ini melengkapi akses kerja IPDS. Informasi dan layanan statistik resmi tetap merujuk pada website BPS.
+Coba tempelkan teks dengan beberapa spasi berurutan ke Text Cleaner, jalankan pembersihan, lalu salin hasilnya. Alat ini memproses masukan di browser.
+
+## Membaca dan membagikan panduan
+
+Buka [Dokumentasi](#dokumentasi) dan pilih judul panduan. Daftar aplikasi dan dokumentasi menampilkan paling banyak 10 entri per halaman. Gunakan **Berikutnya** atau **Sebelumnya** jika tersedia.
+
+Salin alamat halaman saat artikel terbuka untuk membagikan panduan publik. Pilih **Semua panduan** untuk kembali ke daftar.
+
+## Untuk pengelola
+
+Klik **Kelola konten** di bagian bawah portal dan masuk dengan GitHub. Hanya akun dengan izin tulis yang dapat mengelola konten.
+
+- **Konten publik** — hubungkan GitHub, edit konten dan terapkan ke draf. Periksa pratinjau sebelum menyimpan ke GitHub. Tunggu penerbitan selesai untuk melihat perubahan di portal.
+- **Dokumen privat** — buat panduan khusus admin di ruang ini sejak awal. Jangan pernah menaruh data rahasia di artikel publik karena riwayat GitHub tetap tersedia setelah penghapusan.
+- **Kata sandi** — gunakan kata sandi utama yang unik. Simpan cadangan terenkripsi sebelum menghapus data browser. Jangan menulis kredensial di artikel.
+
+Klik **Keluar** setelah selesai.

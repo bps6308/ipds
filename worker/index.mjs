@@ -24,7 +24,7 @@ function entry(e) {
   const target = { path, type: 'blob', mode: '100644' };
   if (media.test(path) && typeof e.sha === 'string' && sha.test(e.sha))
     return { ...target, sha: e.sha };
-  if (doc.test(path) && e.sha === null) return { ...target, sha: null };
+  if ((doc.test(path) || media.test(path)) && e.sha === null) return { ...target, sha: null };
   if (
     (doc.test(path) || ['src/data/applications.json', 'src/data/documents.json'].includes(path)) &&
     typeof e.content === 'string' &&
@@ -122,6 +122,75 @@ async function handle(req, env, transport) {
       bytes(row.secret.slice(16)),
     ),
   );
+  if (pathname === '/private' || pathname.startsWith('/private/')) {
+    await access();
+    if (pathname === '/private' && method === 'GET') {
+      const list = await sql(
+        'SELECT id,title,version,updated FROM private_docs ORDER BY updated DESC LIMIT ?',
+        5000,
+      ).all();
+      return Response.json(list.results);
+    }
+    const id = pathname.slice(9);
+    if (!/^[a-f0-9-]{36}$/.test(id)) fail(400);
+    if (method === 'GET') {
+      const doc = await sql('SELECT * FROM private_docs WHERE id=?', id).first();
+      if (!doc) fail(404);
+      return Response.json({ ...doc, images: JSON.parse(doc.images) });
+    }
+    if (method !== 'POST') fail(405);
+    const { title, body, images, version, remove } = await json();
+    if (!Number.isSafeInteger(version) || version < 0) fail(400);
+    let result;
+    if (remove === true)
+      result = await sql('DELETE FROM private_docs WHERE id=? AND version=?', id, version).run();
+    else {
+      if (
+        typeof title !== 'string' ||
+        !title.trim() ||
+        title.length > 150 ||
+        typeof body !== 'string' ||
+        !body.trim() ||
+        body.length > 80000 ||
+        !images ||
+        typeof images !== 'object' ||
+        Array.isArray(images)
+      )
+        fail(400);
+      const data = JSON.stringify(images);
+      if (data.length > 1450000) fail(413);
+      for (const [path, value] of Object.entries(images)) {
+        if (
+          !media.test('public/' + path) ||
+          !body.includes(path) ||
+          typeof value !== 'string' ||
+          !/^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+        )
+          fail(400);
+      }
+      result =
+        version === 0
+          ? await sql(
+              'INSERT OR IGNORE INTO private_docs(id,title,body,images,version,updated) VALUES(?,?,?,?,1,?)',
+              id,
+              title,
+              body,
+              data,
+              Date.now(),
+            ).run()
+          : await sql(
+              'UPDATE private_docs SET title=?,body=?,images=?,version=version+1,updated=? WHERE id=? AND version=?',
+              title,
+              body,
+              data,
+              Date.now(),
+              id,
+              version,
+            ).run();
+    }
+    if (!(result.meta?.changes ?? result.changes)) fail(409);
+    return Response.json({ ok: true });
+  }
   if (!pathname.startsWith('/api' + root + '/')) fail(404);
   const path = pathname.slice(4 + root.length) + search;
   if (method === 'GET' && readPath.test(path)) {

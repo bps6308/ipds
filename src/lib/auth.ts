@@ -87,3 +87,25 @@ export const githubTransport: typeof fetch = (url, init) => {
   return fetch(worker + '/api' + url.slice('https://api.github.com'.length), init);
 };
 export const hasLogin = () => !!pending;
+export async function privateRequest<T>(session: Session, id = '', payload?: unknown): Promise<T> {
+  const response = await fetch(worker + '/private' + (id ? '/' + id : ''), {
+    method: payload ? 'POST' : 'GET',
+    headers: {
+      Authorization: 'Bearer ' + session.session,
+      ...(payload ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: payload ? JSON.stringify(payload) : undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok)
+    throw new Error(
+      response.status === 409
+        ? 'Versi berubah. Muat ulang dokumen sebelum melanjutkan.'
+        : response.status === 413
+          ? 'Ukuran gambar terlalu besar.'
+          : 'Akses dokumen privat gagal. Periksa sesi dan izin GitHub.',
+    );
+  return response.json();
+}
