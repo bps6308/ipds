@@ -2,28 +2,7 @@
 
 Portal aplikasi, tools, dan dokumentasi untuk IPDS BPS Kabupaten Hulu Sungai Utara.
 
-Status: **prototipe lokal**, belum dipublikasikan. Target repositori `bps6308/ipds`, target alamat `https://bps6308.github.io/ipds/`.
-
-## Menjalankan
-
-Gunakan Node.js 24 LTS atau lebih baru.
-
-```powershell
-cd 'D:\Ariq\2026\Me!\Projects\ipds-pages'
-npm ci
-npm run dev
-```
-
-Buka alamat yang ditampilkan Vite, misalnya `http://localhost:5173/ipds/`.
-
-```powershell
-npm run lint
-npm test
-npm run build
-npm run preview
-```
-
-Build produksi berada di `dist/`. Jangan membuka `index.html` langsung dengan `file://`; gunakan server Vite.
+Alamat `https://bps6308.github.io/ipds/`.
 
 ## Fitur
 
@@ -69,7 +48,7 @@ Ikuti [panduan setup GitHub OAuth dan Cloudflare Workers](OAUTH.md). Klik **Masu
 1. Pilih **Aplikasi** atau **Dokumentasi**, lalu klik **Tambah** atau **Edit**.
 2. Untuk dokumentasi, tulis Markdown atau pilih **Gunakan template**. Klik **Sisipkan gambar** untuk PNG/JPEG/WebP/GIF, maksimal 2 MB per gambar dan 12 MB gambar baru per draf. Deskripsi gambar menjadi teks alternatif. Gambar disisipkan pada posisi kursor dan bisa dilihat pada tab **Preview konten**.
 3. Klik **Terapkan ke draf**. Draf disimpan di IndexedDB browser, bukan ke repositori. Berpindah halaman tidak menghapus draf yang sudah diterapkan. Perubahan formulir yang belum diterapkan belum menjadi bagian draf.
-4. Setelah login, admin memuat data GitHub otomatis. Gunakan **Muat ulang GitHub** untuk menyegarkan data, atau **Coba hubungkan kembali** jika koneksi gagal.
+4. Klik **Hubungkan GitHub** untuk memuat versi terbaru melalui Worker.
 5. **Penting untuk pemasangan pertama:** unggah versi proyek yang sudah memiliki admin ini ke repositori sebelum menghubungkan. Admin membaca katalog JSON dan Markdown pada versi proyek ini, bukan struktur portal lama. Tidak ada inisialisasi atau penimpaan source otomatis.
 6. Klik **Preview perubahan**, periksa daftar tambah/edit/hapus dan artikel beserta gambarnya. Centang konfirmasi pemeriksaan, isi pesan commit, lalu klik **Simpan ke GitHub**. Tombol simpan tetap nonaktif sebelum repositori terhubung dan preview dikonfirmasi.
 
