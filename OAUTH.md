@@ -1,6 +1,6 @@
 # Login GitHub untuk admin IPDS
 
-Portal tetap di GitHub Pages. Cloudflare Worker menukar kode OAuth dan mengakses GitHub. D1 menyimpan sesi sementara dan dokumen privat admin. Saat memperbarui instalasi lama, jalankan lagi perintah schema.sql sebelum deploy Worker untuk menambah tabel private_docs tanpa menghapus data. Pengunjung portal tidak perlu masuk. Tanpa alamat Worker, tombol login dinonaktifkan.
+Portal tetap di GitHub Pages. Cloudflare Worker menukar kode OAuth dan mengakses GitHub. D1 menyimpan sesi sementara dan dokumen privat admin. Saat memperbarui instalasi lama, jalankan lagi perintah schema.sql sebelum deploy Worker untuk menambah tabel private_docs dan vaults tanpa menghapus data. Pengunjung portal tidak perlu masuk. Tanpa alamat Worker, tombol login dinonaktifkan.
 
 ## 1. Siapkan GitHub
 

@@ -32,6 +32,6 @@ Klik **Kelola konten** di bagian bawah portal dan masuk dengan GitHub. Hanya aku
 
 - **Konten publik** — hubungkan GitHub, edit konten dan terapkan ke draf. Periksa pratinjau sebelum menyimpan ke GitHub. Tunggu penerbitan selesai untuk melihat perubahan di portal.
 - **Dokumen privat** — buat panduan khusus admin di ruang ini sejak awal. Jangan pernah menaruh data rahasia di artikel publik karena riwayat GitHub tetap tersedia setelah penghapusan.
-- **Kata sandi** — gunakan kata sandi utama yang unik. Simpan cadangan terenkripsi sebelum menghapus data browser. Jangan menulis kredensial di artikel.
+- **Kata sandi** — gunakan kata sandi utama yang unik. Buka brankas di perangkat lain dengan akun GitHub dan kata sandi utama yang sama. Jika memakai versi lokal lama, pilih **Buka dan sinkronkan ke D1** di perangkat pertama. Kunci dan buka ulang untuk memuat perubahan terbaru. Simpan cadangan terenkripsi. Jangan menulis kredensial di artikel.
 
 Klik **Keluar** setelah selesai.

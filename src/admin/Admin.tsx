@@ -664,7 +664,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
       {space === 'Dokumen privat' ? (
         <PrivateDocs session={session} />
       ) : space === 'Kata sandi' ? (
-        <Vault account={session.id} />
+        <Vault session={session} />
       ) : (
         <>
           <div className="admin-flow">

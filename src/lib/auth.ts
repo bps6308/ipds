@@ -109,3 +109,37 @@ export async function privateRequest<T>(session: Session, id = '', payload?: unk
     );
   return response.json();
 }
+export type CloudVault = { revision: number; ciphertext: string | null };
+export async function vaultRequest(
+  session: Session,
+  change?: { revision: number; ciphertext: string },
+): Promise<CloudVault> {
+  const response = await fetch(worker + '/vault', {
+    method: change ? 'POST' : 'GET',
+    headers: {
+      Authorization: 'Bearer ' + session.session,
+      ...(change ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: change ? JSON.stringify(change) : undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok)
+    throw Error(
+      response.status === 409
+        ? 'Perangkat lain sudah menyimpan perubahan. Salin perubahan Anda, lalu kunci dan muat ulang sebelum mengedit kembali.'
+        : response.status === 413
+          ? 'Brankas melebihi batas 1,5 MB.'
+          : 'Sinkronisasi gagal. Periksa koneksi dan sesi GitHub.',
+    );
+  const data = await response.json();
+  if (
+    !Number.isSafeInteger(data.revision) ||
+    data.revision < 0 ||
+    (!change &&
+      (data.revision === 0 ? data.ciphertext !== null : typeof data.ciphertext !== 'string'))
+  )
+    throw Error('Respons brankas tidak valid.');
+  return { revision: data.revision, ciphertext: change?.ciphertext ?? data.ciphertext };
+}

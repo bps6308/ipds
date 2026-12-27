@@ -110,4 +110,11 @@ Referensi konfigurasi: [shadcn/ui untuk Vite](https://ui.shadcn.com/docs/install
 
 - Daftar aplikasi dan dokumentasi menampilkan 10 entri per halaman sesudah penyaringan.
 - Dokumen privat dibuat terpisah sejak awal. API Worker memeriksa izin tulis setiap kali membaca atau mengubah isi. Dokumen, judul, dan lampirannya berada di tabel D1 private_docs. Pengelola database juga dapat mengaksesnya. Tidak ada salinan dalam Git, draf publik, atau ekspor JSON publik. Menyalin dokumen publik ke ruang ini tidak menghapus riwayat publik. Gambar disimpan per dokumen, total 1 MB. Gunakan tombol Simpan privat setelah preview sebelum pindah tab admin.
-- Brankas lokal menyimpan data terenkripsi AES-GCM dengan kunci dari PBKDF2-SHA256, 600.000 iterasi, garam acak per brankas dan IV baru setiap kali menyimpan. Cadangan JSON terenkripsi bisa dibuka di profil browser baru dengan kata sandi utama. Tidak tersedia pemulihan tanpa kata sandi, sinkronisasi, atau audit independen. Semua proyek di origin yang sama harus tepercaya. Gunakan pengelola kredensial khusus untuk akun penting.
+- Brankas per ID GitHub tersinkron lewat D1 saat dibuka dan disimpan. Browser mengenkripsi seluruh daftar dengan AES-GCM dengan kunci dari PBKDF2-SHA256, 600.000 iterasi, garam acak per brankas dan IV baru setiap kali menyimpan. Cadangan JSON terenkripsi bisa dibuka di profil browser baru dengan kata sandi utama. Tidak tersedia pemulihan tanpa kata sandi atau audit independen. Semua proyek di origin yang sama harus tepercaya. Gunakan pengelola kredensial khusus untuk akun penting.
+
+
+## Sinkronisasi brankas
+
+Di perangkat awal, masuk ke **Kata sandi**. Jika ada data lokal lama, unduh cadangannya lalu pilih **Buka dan sinkronkan ke D1**. Salinan lokal lama tidak dihapus dan tidak diperbarui. Jika D1 telah berisi brankas, data lokal tidak digabung otomatis. Di perangkat kedua gunakan akun GitHub dan kata sandi utama yang sama. Diperlukan koneksi internet. Kunci lalu buka ulang untuk memuat pembaruan dari perangkat lain. Penyimpanan berbasis revisi menolak konflik. Jika ada konflik, pertahankan perubahan Anda dan masukkan kembali sesudah memuat versi baru.
+
+Worker hanya menerima paket terenkripsi beserta versi, salt dan IV. D1 menyimpan ID GitHub, nomor revisi, dan paket tersebut (maksimal 1,5 MB). Jangan gunakan akun GitHub bersama untuk brankas pribadi. Pengelola kode portal dapat mengubah JavaScript yang dijalankan di browser. Batasi hak tulis repositori dan gunakan pengelola sandi teruji untuk akses kritis.

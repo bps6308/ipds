@@ -45,7 +45,7 @@ function setup(t) {
       return Response.json({ access_token: 'github-private-token' });
     }
     assert.equal(init.headers.Authorization, 'Bearer github-private-token');
-    if (path === '/user') return Response.json({ login: 'editor', id: 9 });
+    if (path === '/user') return Response.json({ login: 'editor', id: state.account ?? 9 });
     if (path === root)
       return Response.json({ private: false, permissions: { push: state.allowed } });
     if (path === root + '/git/ref/heads/main') return Response.json({ object: { sha: head } });
@@ -241,4 +241,39 @@ test('local vault encrypts all fields and rejects wrong master or modified data'
   const changed = JSON.parse(data);
   changed.data = (changed.data[0] === 'a' ? 'b' : 'a') + changed.data.slice(1);
   await assert.rejects(unlock(key, JSON.stringify(changed)));
+});
+test('vault sync isolates accounts, supports two sessions and rejects stale or plaintext writes', async (t) => {
+  const { login, call, state, db } = setup(t);
+  const a = await login(),
+    b = await login();
+  const read = async (token) => (await call('/vault', undefined, token, 'GET')).json();
+  const write = (token, revision, ciphertext) => call('/vault', { revision, ciphertext }, token);
+  assert.equal((await call('/vault', undefined, null, 'GET')).status, 401);
+  assert.deepEqual(await read(a), { revision: 0, ciphertext: null });
+  const secret = 'test master not sent',
+    vault = await unlock(secret);
+  const items = [{ id: '1', name: 'IPDS', user: 'example-user', password: 'test-only-password' }];
+  const encrypted = await vault.seal(items);
+  assert.equal((await write(a, 0, JSON.stringify(items))).status, 400);
+  assert.equal(
+    (await call('/vault', { revision: 0, ciphertext: encrypted, github_id: 22 }, a)).status,
+    400,
+  );
+  assert.equal((await write(a, 0, encrypted)).status, 200);
+  assert.equal((await write(b, 0, encrypted)).status, 409);
+  const first = await read(b);
+  assert.deepEqual((await unlock(secret, first.ciphertext)).items, items);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM vaults').get()).includes(items[0].password));
+  state.account = 22;
+  assert.equal((await read(b)).revision, 0);
+  assert.equal((await write(b, 1, encrypted)).status, 409);
+  state.account = 9;
+  const changed = await vault.seal([]);
+  assert.equal((await write(b, 1, changed)).status, 200);
+  assert.equal((await write(a, 1, encrypted)).status, 409);
+  assert.deepEqual(await read(a), { revision: 2, ciphertext: changed });
+  state.allowed = false;
+  assert.equal((await call('/vault', undefined, b, 'GET')).status, 403);
+  assert.equal((await write(a, 2, encrypted)).status, 403);
+  assert.deepEqual(state.writes, []);
 });

@@ -122,6 +122,63 @@ async function handle(req, env, transport) {
       bytes(row.secret.slice(16)),
     ),
   );
+  if (pathname === '/vault') {
+    if (search) fail(400);
+    await access();
+    const owner = (await (await github('/user')).json()).id;
+    if (!Number.isSafeInteger(owner) || owner <= 0) fail(403);
+    if (method === 'GET') {
+      const vault = await sql(
+        'SELECT revision,ciphertext FROM vaults WHERE github_id=?',
+        owner,
+      ).first();
+      return Response.json(vault ?? { revision: 0, ciphertext: null });
+    }
+    if (method !== 'POST') fail(405);
+    const payload = await json();
+    if (!payload || Object.keys(payload).length !== 2) fail(400);
+    const { revision, ciphertext } = payload;
+    if (!Number.isSafeInteger(revision) || revision < 0 || typeof ciphertext !== 'string')
+      fail(400);
+    if (ciphertext.length > 1500000) fail(413);
+    let envelope;
+    try {
+      envelope = JSON.parse(ciphertext);
+    } catch {
+      fail(400);
+    }
+    const valid = (v) =>
+      typeof v === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(v) && v.length % 4 === 0;
+    if (
+      envelope?.version !== 1 ||
+      !valid(envelope.salt) ||
+      envelope.salt.length !== 24 ||
+      !envelope.salt.endsWith('==') ||
+      !valid(envelope.iv) ||
+      envelope.iv.length !== 16 ||
+      envelope.iv.includes('=') ||
+      !valid(envelope.data) ||
+      envelope.data.length < 24
+    )
+      fail(400);
+    const { version, salt, iv, data } = envelope;
+    if (ciphertext !== JSON.stringify({ version, salt, iv, data })) fail(400);
+    const result =
+      revision === 0
+        ? await sql(
+            'INSERT OR IGNORE INTO vaults(github_id,revision,ciphertext) VALUES(?,1,?)',
+            owner,
+            ciphertext,
+          ).run()
+        : await sql(
+            'UPDATE vaults SET ciphertext=?,revision=revision+1 WHERE github_id=? AND revision=?',
+            ciphertext,
+            owner,
+            revision,
+          ).run();
+    if (!(result.meta?.changes ?? result.changes)) fail(409);
+    return Response.json({ revision: revision + 1 });
+  }
   if (pathname === '/private' || pathname.startsWith('/private/')) {
     await access();
     if (pathname === '/private' && method === 'GET') {
