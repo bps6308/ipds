@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hsu",
+    "name": "Website BPS HSU",
+    "description": "Publikasi, tabel statistik, dan berita resmi Kabupaten Hulu Sungai Utara.",
+    "category": "Diseminasi",
+    "url": "https://hsukab.bps.go.id",
+    "icon": "globe",
+    "color": "blue",
+    "tag": "Website daerah"
+  },
+  {
+    "id": "bps",
+    "name": "Website BPS RI",
+    "description": "Akses data statistik, publikasi, dan informasi nasional.",
+    "category": "Diseminasi",
+    "url": "https://www.bps.go.id",
+    "icon": "chart",
+    "color": "orange",
+    "tag": "Website pusat"
+  },
+  {
+    "id": "sirusa",
+    "name": "SIRUSA",
+    "description": "Referensi metadata kegiatan, variabel, dan indikator statistik.",
+    "category": "Metadata",
+    "url": "https://sirusa.web.bps.go.id/metadata/",
+    "icon": "database",
+    "color": "green",
+    "tag": "Metadata statistik"
+  },
+  {
+    "id": "romantik",
+    "name": "Romantik",
+    "description": "Layanan rekomendasi penyelenggaraan kegiatan statistik sektoral.",
+    "category": "Layanan",
+    "url": "https://romantik.web.bps.go.id",
+    "icon": "files",
+    "color": "purple",
+    "tag": "Statistik sektoral"
+  },
+  {
+    "id": "pst",
+    "name": "PST BPS",
+    "description": "Pintu layanan untuk kebutuhan data dan konsultasi statistik.",
+    "category": "Layanan",
+    "url": "https://pst.bps.go.id",
+    "icon": "messages",
+    "color": "blue",
+    "tag": "Pelayanan statistik"
+  },
+  {
+    "id": "indah",
+    "name": "INDAH",
+    "description": "Indonesia Data Hub untuk pengelolaan metadata dan standar data statistik.",
+    "category": "Metadata",
+    "url": "https://indah.bps.go.id",
+    "icon": "layers",
+    "color": "green",
+    "tag": "Indonesia Data Hub"
+  }
+]

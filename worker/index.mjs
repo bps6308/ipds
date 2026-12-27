@@ -1,0 +1,211 @@
+const root = '/repos/bps6308/ipds';
+const api = 'https://api.github.com';
+const sha = /^[0-9a-f]{40}$/;
+const readPath =
+  /^\/(git\/(ref\/heads\/main|blobs\/[a-f0-9]{40}|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1)|compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40})$/;
+const doc = /^src\/content\/[a-z0-9-]+\.md$/;
+const media = /^public\/media\/[a-z0-9-]+\.(png|jpg|webp|gif)$/;
+const encode = (s) => new TextEncoder().encode(s);
+const base64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b)));
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const fail = (status) => {
+  throw new Response(null, { status });
+};
+async function keys(raw) {
+  const data = bytes(raw);
+  return {
+    id: base64(await crypto.subtle.digest('SHA-256', data)),
+    key: await crypto.subtle.importKey('raw', data, 'AES-GCM', false, ['encrypt', 'decrypt']),
+  };
+}
+function entry(e) {
+  if (e?.type !== 'blob' || e.mode !== '100644' || typeof e.path !== 'string') fail(400);
+  const { path } = e;
+  const target = { path, type: 'blob', mode: '100644' };
+  if (media.test(path) && typeof e.sha === 'string' && sha.test(e.sha))
+    return { ...target, sha: e.sha };
+  if (doc.test(path) && e.sha === null) return { ...target, sha: null };
+  if (
+    (doc.test(path) || ['src/data/applications.json', 'src/data/documents.json'].includes(path)) &&
+    typeof e.content === 'string' &&
+    e.content.length <= 2000000
+  )
+    return { ...target, content: e.content };
+  fail(400);
+}
+async function handle(req, env, transport) {
+  const { pathname, search } = new URL(req.url);
+  const method = req.method;
+  const sql = (q, ...args) => env.DB.prepare(q).bind(...args);
+  if (method === 'OPTIONS') return new Response(null, { status: 204 });
+  if (!env.CLIENT_ID || !env.CLIENT_SECRET) fail(503);
+  if (pathname === '/config' && method === 'GET')
+    return Response.json({ client: env.CLIENT_ID, site: env.SITE });
+  const json = async () => {
+    if (req.headers.get('Content-Type') !== 'application/json') fail(400);
+    return req.json().catch(() => fail(400));
+  };
+  let token;
+  async function github(path, body, verb = 'GET') {
+    const response = await transport(api + path, {
+      method: verb,
+      redirect: 'error',
+      headers: {
+        'User-Agent': 'ipds-admin',
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) fail(response.status);
+    return response;
+  }
+  async function access() {
+    const repo = await (await github(root)).json();
+    if (repo.permissions?.push !== true || repo.private !== false) fail(403);
+  }
+  if (pathname === '/exchange' && method === 'POST') {
+    const { code, verifier } = await json();
+    if (
+      typeof code !== 'string' ||
+      !code ||
+      code.length > 256 ||
+      typeof verifier !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(verifier)
+    )
+      fail(400);
+    const response = await transport('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'ipds-admin',
+      },
+      body: JSON.stringify({
+        client_id: env.CLIENT_ID,
+        client_secret: env.CLIENT_SECRET,
+        redirect_uri: env.SITE,
+        code,
+        code_verifier: verifier,
+      }),
+    });
+    const grant = await response.json();
+    if (!response.ok || !grant.access_token) fail(401);
+    token = grant.access_token;
+    const user = await (await github('/user')).json();
+    if (!Number.isSafeInteger(user.id) || !user.login) fail(403);
+    await access();
+    const session = base64(crypto.getRandomValues(new Uint8Array(32)));
+    const { id, key } = await keys(session);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const secret =
+      base64(iv) + base64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encode(token)));
+    const expires = Date.now() + 3600000;
+    await sql('INSERT INTO sessions(id,secret,expires) VALUES(?,?,?)', id, secret, expires).run();
+    return Response.json({ id: user.id, login: user.login, session, expires });
+  }
+  const bearer = req.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9+/]{43}=)$/)?.[1];
+  if (!bearer) fail(401);
+  const { id, key } = await keys(bearer);
+  if (pathname === '/logout' && method === 'POST') {
+    await sql('DELETE FROM sessions WHERE id=?', id).run();
+    return new Response(null, { status: 204 });
+  }
+  const row = await sql('SELECT * FROM sessions WHERE id=? AND expires>?', id, Date.now()).first();
+  if (!row) fail(401);
+  token = new TextDecoder().decode(
+    await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytes(row.secret.slice(0, 16)) },
+      key,
+      bytes(row.secret.slice(16)),
+    ),
+  );
+  if (!pathname.startsWith('/api' + root + '/')) fail(404);
+  const path = pathname.slice(4 + root.length) + search;
+  if (method === 'GET' && readPath.test(path)) {
+    if (path === '/git/ref/heads/main') await access();
+    return github(root + path);
+  }
+  if (!['POST', 'PATCH'].includes(method)) fail(405);
+  const body = await json();
+  await access();
+  const write = async (data) => (await github(root + path, data, method)).json();
+  if (
+    method === 'POST' &&
+    path === '/git/blobs' &&
+    typeof body.content === 'string' &&
+    body.content.length <= 2700000 &&
+    body.encoding === 'base64'
+  ) {
+    return Response.json({ sha: (await write({ content: body.content, encoding: 'base64' })).sha });
+  }
+  // Bind every published commit to a server-checked base tree and managed paths.
+  if (method === 'POST' && path === '/git/trees' && Array.isArray(body.tree) && body.tree.length) {
+    const tree = body.tree.map(entry);
+    const head = (await (await github(root + '/git/ref/heads/main')).json()).object.sha;
+    const base = (await (await github(root + '/git/commits/' + head)).json()).tree.sha;
+    if (base !== body.base_tree) fail(409);
+    const result = await write({ base_tree: base, tree });
+    await sql(
+      'UPDATE sessions SET head=?,tree=?,prepared=NULL WHERE id=?',
+      head,
+      result.sha,
+      id,
+    ).run();
+    return Response.json({ sha: result.sha });
+  }
+  if (method === 'POST' && path === '/git/commits') {
+    if (
+      !row.tree ||
+      body.tree !== row.tree ||
+      body.parents?.[0] !== row.head ||
+      typeof body.message !== 'string'
+    )
+      fail(409);
+    const result = await write({ tree: row.tree, parents: [row.head], message: body.message });
+    await sql(
+      'UPDATE sessions SET prepared=? WHERE id=? AND tree=? AND head=?',
+      result.sha,
+      id,
+      row.tree,
+      row.head,
+    ).run();
+    return Response.json({ sha: result.sha });
+  }
+  if (method === 'PATCH' && path === '/git/refs/heads/main') {
+    if (!row.prepared || body.sha !== row.prepared || body.force !== false) fail(409);
+    return Response.json(await write({ sha: row.prepared, force: false }));
+  }
+  fail(403);
+}
+export function createWorker(transport = fetch) {
+  return {
+    async scheduled(_, env) {
+      await env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(Date.now()).run();
+    },
+    async fetch(req, env) {
+      const origin = new URL(env.SITE).origin;
+      if (req.headers.get('Origin') !== origin) return new Response(null, { status: 403 });
+      let result;
+      try {
+        result = await handle(req, env, transport);
+      } catch (e) {
+        result = e instanceof Response ? e : new Response(null, { status: 502 });
+      }
+      return new Response(result.body, {
+        status: result.status,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+          Vary: 'Origin',
+        },
+      });
+    },
+  };
+}
+export default createWorker();

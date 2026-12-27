@@ -1,0 +1,9 @@
+{
+ "name":"ipds-admin",
+ "main":"index.mjs",
+ "compatibility_date":"2026-01-01",
+ "workers_dev":true,
+ "vars":{"SITE":"https://bps6308.github.io/ipds/","CLIENT_ID":"GANTI_CLIENT_ID"},
+ "d1_databases":[{"binding":"DB","database_name":"ipds-sessions","database_id":"GANTI_DATABASE_ID"}],
+ "triggers":{"crons":["15 * * * *"]}
+}

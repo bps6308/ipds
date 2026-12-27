@@ -1,0 +1,89 @@
+export const repository = { owner: 'bps6308', repo: 'ipds', branch: 'main' } as const;
+export type Session = { id: number; login: string; session: string; expires: number };
+const worker = (import.meta.env.VITE_AUTH_WORKER_URL || '').trim().replace(/\/+$/, '');
+const site = new URL(import.meta.env.BASE_URL, location.origin).href;
+const storageKey = 'ipds.oauth';
+const random = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
+    v.toString(16).padStart(2, '0'),
+  ).join('');
+export const configured = !!worker;
+async function request(path: string, init?: RequestInit) {
+  if (!worker || !/^https:\/\/[^/]+$|^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(worker))
+    throw new Error('Alamat Worker belum dikonfigurasi dengan benar.');
+  const response = await fetch(worker + path, {
+    ...init,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+  });
+  if (response.status === 403)
+    throw new Error(
+      'Akses ditolak. Pastikan akun memiliki izin tulis di bps6308/ipds dan aplikasi disetujui organisasi.',
+    );
+  if (response.status === 401) throw new Error('Kode login tidak berlaku. Silakan masuk kembali.');
+  if (!response.ok) throw new Error('Layanan login belum siap. Periksa konfigurasi Worker.');
+  return response;
+}
+export async function signIn() {
+  const config = await (await request('/config')).json();
+  if (config.site !== site)
+    throw new Error('Alamat portal tidak sesuai dengan pengaturan SITE di Worker.');
+  const state = random(),
+    verifier = random();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  sessionStorage.setItem(storageKey, JSON.stringify({ state, verifier, time: Date.now() }));
+  const params = new URLSearchParams({
+    client_id: config.client,
+    redirect_uri: site,
+    scope: 'public_repo',
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+  });
+  location.assign('https://github.com/login/oauth/authorize?' + params);
+}
+let pending: Promise<Session> | undefined;
+export function captureLogin() {
+  const query = new URLSearchParams(location.search);
+  if (!query.has('state') || (!query.has('code') && !query.has('error'))) return;
+  history.replaceState(null, '', site + '#admin');
+  pending = (async () => {
+    const saved = sessionStorage.getItem(storageKey);
+    sessionStorage.removeItem(storageKey);
+    const flow = saved && JSON.parse(saved);
+    if (!flow || flow.state !== query.get('state') || Date.now() - flow.time > 600000)
+      throw new Error('Permintaan login tidak cocok atau kedaluwarsa. Silakan coba lagi.');
+    if (!query.get('code')) throw new Error('Login GitHub dibatalkan.');
+    const response = await request('/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: query.get('code'), verifier: flow.verifier }),
+    });
+    return response.json() as Promise<Session>;
+  })();
+  void pending.catch(() => {});
+}
+export function takeLogin() {
+  const result = pending;
+  pending = undefined;
+  return result;
+}
+export function signOut(session: Session) {
+  void request('/logout', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + session.session },
+    keepalive: true,
+  }).catch(() => {});
+}
+export const githubTransport: typeof fetch = (url, init) => {
+  const prefix = 'https://api.github.com/repos/bps6308/ipds/';
+  if (typeof url !== 'string' || !url.startsWith(prefix))
+    throw new Error('Tujuan GitHub tidak diizinkan.');
+  return fetch(worker + '/api' + url.slice('https://api.github.com'.length), init);
+};
+export const hasLogin = () => !!pending;

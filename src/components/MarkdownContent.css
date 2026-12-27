@@ -1,0 +1,29 @@
+.article-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin: 20px auto;
+}
+.article-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.article-content pre {
+  max-width: 100%;
+  overflow: auto;
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 7px;
+}
+.article-content pre code {
+  padding: 0;
+}
+.article-content blockquote {
+  border-left: 3px solid var(--ring);
+  padding-left: 17px;
+  margin: 18px 0;
+  color: var(--ink-light);
+}
