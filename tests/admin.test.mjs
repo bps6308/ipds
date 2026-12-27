@@ -254,3 +254,15 @@ test('loading GitHub reads a pinned snapshot and cannot write', async () => {
   assert.equal(contentSignature(loaded.content), contentSignature(baseline));
   assert.ok(calls.every((c) => c === 'GET'));
 });
+import { syncPlan } from '../src/lib/content.ts';
+test('login refreshes clean snapshots and protects edits, staged images and pending commits', () => {
+  const saved = { baseline, content: structuredClone(baseline), images: [] };
+  const latest = structuredClone(baseline);
+  latest.applications[0].name = 'New version';
+  assert.equal(syncPlan(saved, latest), 'replace');
+  assert.equal(syncPlan({ ...saved, images: [{}] }, latest), 'confirm');
+  saved.content.applications[0].name = 'Local edit';
+  assert.equal(syncPlan(saved, baseline), 'keep');
+  assert.equal(syncPlan(saved, latest), 'confirm');
+  assert.equal(syncPlan({ ...saved, pendingCommit: 'pending' }, latest), 'recover');
+});

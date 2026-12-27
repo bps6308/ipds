@@ -256,3 +256,9 @@ export function removedMedia(
       !remaining.includes(path.slice(7)),
   );
 }
+export function syncPlan(draft: AdminDraft, latest: ContentSnapshot) {
+  if (draft.pendingCommit) return 'recover';
+  const base = contentSignature(draft.baseline);
+  if (!draft.images.length && base === contentSignature(draft.content)) return 'replace';
+  return base === contentSignature(latest) ? 'keep' : 'confirm';
+}

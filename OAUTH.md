@@ -56,7 +56,7 @@ Hasil yang diharapkan memuat `client` dan `site`. Dokumentasi Cloudflare untuk [
 2. Buat `VITE_AUTH_WORKER_URL` berisi URL Worker HTTPS tanpa tambahan path. Nilai ini bersifat publik.
 3. Di **Actions → Deploy IPDS to GitHub Pages → Run workflow**, pilih main. Tunggu sampai selesai.
 4. Buka [halaman admin](https://bps6308.github.io/ipds/#admin), klik **Masuk dengan GitHub**, lalu periksa izin dan setujui aplikasi.
-5. Pastikan nama akun tampil. Pilih **Hubungkan GitHub** untuk memuat data terbaru. Coba edit dan preview, lalu batalkan draf uji. **Simpan ke GitHub** membuat commit sungguhan.
+5. Pastikan nama akun tampil. Tunggu hingga **Terhubung ke GitHub** muncul otomatis. Coba edit dan preview, lalu batalkan draf uji. **Simpan ke GitHub** membuat commit sungguhan.
 6. Klik **Keluar** dan pastikan layar login kembali. Akun tanpa akses tulis seharusnya ditolak.
 
 ## Pengujian lokal opsional

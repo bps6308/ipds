@@ -69,7 +69,7 @@ Ikuti [panduan setup GitHub OAuth dan Cloudflare Workers](OAUTH.md). Klik **Masu
 1. Pilih **Aplikasi** atau **Dokumentasi**, lalu klik **Tambah** atau **Edit**.
 2. Untuk dokumentasi, tulis Markdown atau pilih **Gunakan template**. Klik **Sisipkan gambar** untuk PNG/JPEG/WebP/GIF, maksimal 2 MB per gambar dan 12 MB gambar baru per draf. Deskripsi gambar menjadi teks alternatif. Gambar disisipkan pada posisi kursor dan bisa dilihat pada tab **Preview konten**.
 3. Klik **Terapkan ke draf**. Draf disimpan di IndexedDB browser, bukan ke repositori. Berpindah halaman tidak menghapus draf yang sudah diterapkan. Perubahan formulir yang belum diterapkan belum menjadi bagian draf.
-4. Klik **Hubungkan GitHub** untuk memuat versi terbaru melalui Worker.
+4. Setelah login, admin memuat data GitHub otomatis. Gunakan **Muat ulang GitHub** untuk menyegarkan data, atau **Coba hubungkan kembali** jika koneksi gagal.
 5. **Penting untuk pemasangan pertama:** unggah versi proyek yang sudah memiliki admin ini ke repositori sebelum menghubungkan. Admin membaca katalog JSON dan Markdown pada versi proyek ini, bukan struktur portal lama. Tidak ada inisialisasi atau penimpaan source otomatis.
 6. Klik **Preview perubahan**, periksa daftar tambah/edit/hapus dan artikel beserta gambarnya. Centang konfirmasi pemeriksaan, isi pesan commit, lalu klik **Simpan ke GitHub**. Tombol simpan tetap nonaktif sebelum repositori terhubung dan preview dikonfirmasi.
 

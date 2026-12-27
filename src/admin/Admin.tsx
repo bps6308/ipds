@@ -4,7 +4,7 @@ import { Pages } from '@/components/Pages';
 import { PrivateDocs } from './PrivateDocs';
 import { Vault } from './Vault';
 import { removedMedia } from '@/lib/content';
-import { useEffect, useRef, useState } from 'react';
+import { useEffectEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -43,7 +43,7 @@ import {
   MEDIA_PATTERN,
   changedEntries,
   cloneContent,
-  contentSignature,
+  syncPlan,
   prepareImage,
   referencedImages,
   slugify,
@@ -213,26 +213,29 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
     ...Object.fromEntries(draft.images.map((i) => [i.path, `data:${i.mime};base64,${i.base64}`])),
   };
 
+  const startSync = useEffectEvent((saved?: AdminDraft) => {
+    const current = saved ?? emptyDraft();
+    initialized.current = true;
+    setDraft(current);
+    setLoaded(true);
+    void connect(current);
+  });
   useEffect(() => {
     let active = true;
     loadDraft(session.id)
       .then((value) => {
-        if (!active) return;
-        if (value) {
-          setDraft(value);
-        }
+        if (active) startSync(value);
       })
       .catch((e) => {
-        if (active) setError(errorText(e));
-      })
-      .finally(() => {
         if (active) {
           initialized.current = true;
           setLoaded(true);
+          setError('Draf lokal gagal dibaca. Sinkronisasi otomatis ditunda. ' + errorText(e));
         }
       });
     return () => {
       active = false;
+      initialized.current = false;
       clientRef.current?.disconnect();
       clientRef.current = null;
     };
@@ -423,54 +426,62 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
       setError('Versi GitHub sudah dimuat, tetapi salinan draf browser gagal disimpan.');
     }
   }
-  async function connect() {
-    setBusy('Menghubungkan GitHub…');
+  async function connect(current = draft) {
+    setBusy('Memuat konten terbaru dari GitHub…');
+    setMessage('');
+    clientRef.current?.disconnect();
+    clientRef.current = null;
+    setConnected(false);
     setError('');
     let client: GitHubContentClient | null = null;
     try {
       if (
-        draft.pendingCommit &&
-        draft.remote &&
-        JSON.stringify(repository) !== JSON.stringify(draft.remote.repository)
+        current.pendingCommit &&
+        current.remote &&
+        JSON.stringify(repository) !== JSON.stringify(current.remote.repository)
       )
         throw new Error(
           'Periksa proses simpan sebelumnya pada repositori asal sebelum mengganti tujuan GitHub.',
         );
       client = new GitHubContentClient(repository, session.session, githubTransport);
       const remote = await client.load();
-      clientRef.current?.disconnect();
+      if (!initialized.current) {
+        client.disconnect();
+        return;
+      }
+      const plan = syncPlan(current, remote.content);
       clientRef.current = client;
-
       setConnected(true);
-      if (
-        draft.pendingCommit &&
-        draft.remote &&
-        JSON.stringify(repository) === JSON.stringify(draft.remote.repository)
-      ) {
+      if (plan === 'recover') {
         setMessage('Terhubung kembali. Periksa status simpan sebelumnya sebelum mengedit.');
         return;
       }
-      if (dirty && contentSignature(draft.baseline) !== contentSignature(remote.content)) {
+      if (plan === 'confirm') {
         setConnected(false);
-        client.disconnect();
         clientRef.current = null;
+        client.disconnect();
+        setMessage(
+          'Draf lokal dipertahankan. Ekspor draf sebelum memuat versi GitHub yang berbeda.',
+        );
         ask({
           title: 'Konten GitHub berbeda dengan dasar draf Anda',
           description:
             'Ekspor draf Anda terlebih dahulu bila masih diperlukan. Memuat versi GitHub akan mengganti seluruh draf aplikasi, dokumentasi, dan gambar yang belum diterbitkan.',
           destructive: true,
           action: async () => {
-            await finishRemote(remote);
-            setConnected(false);
-            setMessage(
-              'Versi GitHub dimuat. Hubungkan kembali untuk menyimpan perubahan berikutnya.',
+            clientRef.current = new GitHubContentClient(
+              repository,
+              session.session,
+              githubTransport,
             );
+            await finishRemote(remote);
+            setMessage('Versi GitHub dimuat. Anda tetap terhubung.');
           },
         });
         return;
       }
-      if (dirty) {
-        await persist({ ...draft, remote });
+      if (plan === 'keep') {
+        await persist({ ...current, remote });
         setMessage('GitHub terhubung. Draf lokal tetap dipertahankan.');
       } else {
         await finishRemote(remote);
@@ -478,6 +489,8 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
       }
     } catch (e) {
       client?.disconnect();
+      clientRef.current = null;
+      setConnected(false);
       notifyError(e);
     } finally {
       setBusy('');
@@ -702,7 +715,11 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
         <div className="admin-connection">
           <span className={connected ? 'connection-label online' : 'connection-label'}>
             <span className="status-dot" />
-            {connected ? 'Terhubung ke GitHub' : 'Mode draf lokal'}
+            {connected
+              ? 'Terhubung ke GitHub'
+              : busy.startsWith('Memuat konten')
+                ? 'Menghubungkan GitHub…'
+                : 'Mode draf lokal'}
           </span>
           {connected && draft.remote && (
             <small>
@@ -712,7 +729,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
           )}
           <Button variant="outline" onClick={() => void connect()} disabled={!!busy || editorDirty}>
             <Github size={15} />
-            {connected ? 'Muat ulang GitHub' : 'Hubungkan GitHub'}
+            {connected ? 'Muat ulang GitHub' : 'Coba hubungkan kembali'}
           </Button>
           <Button variant="ghost" size="sm" onClick={logout} disabled={!!busy}>
             <Unplug size={14} /> Keluar · @{session.login}
@@ -930,7 +947,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
               <small className="summary-hint">
                 {connected
                   ? 'Target simpan mengikuti repositori dan branch yang terhubung.'
-                  : 'Hubungkan GitHub untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
+                  : 'Coba hubungkan kembali untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
               </small>
             </aside>
           </div>
@@ -1379,7 +1396,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
             <p className="small muted">
               {connected && draft.remote
                 ? `Tujuan: ${draft.remote.repository.owner}/${draft.remote.repository.repo} · branch ${draft.remote.repository.branch}. Perubahan akan tampil setelah deployment berhasil.`
-                : 'Draf dapat dipreview sekarang. Hubungkan GitHub dari halaman admin untuk menerbitkan.'}
+                : 'Draf dapat dipreview sekarang. Coba hubungkan kembali dari halaman admin untuk menerbitkan.'}
             </p>
             {error && (
               <p className="error-message" role="alert">
