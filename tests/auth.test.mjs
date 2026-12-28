@@ -37,6 +37,11 @@ function setup(t) {
   const state = { allowed: true, writes: [] };
   const worker = createWorker(async (url, init) => {
     const path = new URL(url).pathname;
+    if (path === '/token') {
+      assert.equal(init.body.get('code_verifier'), auth.verifier);
+      return Response.json({ access_token: 'google-test' });
+    }
+    if (path === '/v1/userinfo') return Response.json(state.google);
     const body = init.body && JSON.parse(init.body);
     if (path === '/login/oauth/access_token') {
       assert.equal(body.code_verifier, auth.verifier);
@@ -45,7 +50,8 @@ function setup(t) {
       return Response.json({ access_token: 'github-private-token' });
     }
     assert.equal(init.headers.Authorization, 'Bearer github-private-token');
-    if (path === '/user') return Response.json({ login: 'editor', id: state.account ?? 9 });
+    if (path === '/user')
+      return Response.json({ login: state.owner ? 'bps6308' : 'editor', id: state.account ?? 9 });
     if (path === root)
       return Response.json({ private: false, permissions: { push: state.allowed } });
     if (path === root + '/git/ref/heads/main') return Response.json({ object: { sha: head } });
@@ -293,4 +299,67 @@ test('vault sync isolates accounts, supports two sessions and rejects stale or p
   assert.equal((await call('/vault', undefined, b, 'GET')).status, 403);
   assert.equal((await write(a, 2, encrypted)).status, 403);
   assert.deepEqual(state.writes, []);
+});
+test('Google invitations, isolated sessions, role checks and revocation', async (t) => {
+  const { state, call, login, env } = setup(t);
+  Object.assign(env, { GOOGLE_CLIENT_ID: 'test', GOOGLE_CLIENT_SECRET: 'test' });
+  const email = 'member@gmail.com';
+  state.google = { email, email_verified: true, sub: 'member-id' };
+  const google = () => call('/google', auth);
+  const owner = await login();
+  const invite = (role) => call('/team/member', { email, role }, owner);
+  const read = (token) => call('/team', undefined, token, 'GET');
+  assert.equal((await google()).status, 403);
+  assert.equal((await invite('reader')).status, 403);
+  state.owner = true;
+  assert.equal((await invite('reader')).status, 200);
+  state.google.email_verified = false;
+  assert.equal((await google()).status, 403);
+  state.google.email_verified = true;
+  const reader = (await (await google()).json()).session;
+  assert.ok(reader);
+  state.google.sub = 'other';
+  assert.equal((await google()).status, 403);
+  state.google.sub = 'member-id';
+  const draft = {
+    id: 'a',
+    title: 'Contoh',
+    body: 'Isi',
+    kind: 'doc',
+    category: 'Umum',
+    version: 0,
+    shared: true,
+  };
+  const save = (token, value) => call('/team/draft', value, token);
+  assert.equal((await save(reader, draft)).status, 403);
+  await invite('editor');
+  assert.equal((await read(reader)).status, 401);
+  const editor = (await (await google()).json()).session;
+  assert.equal((await save(editor, draft)).status, 200);
+  assert.equal((await save(editor, draft)).status, 409);
+  assert.equal(
+    (await call('/team/member', { email: 'test@gmail.com', role: 'admin' }, editor)).status,
+    403,
+  );
+  assert.equal((await (await read(editor)).json()).drafts[0].shared, 0);
+  await invite('admin');
+  const admin = (await (await google()).json()).session;
+  for (const path of ['/vault', '/private', '/api' + root + '/git/ref/heads/main'])
+    assert.equal((await call(path, undefined, admin, 'GET')).status, 401);
+  assert.equal((await save(admin, { ...draft, version: 1 })).status, 200);
+  assert.equal(
+    (await save(admin, { ...draft, kind: 'app', url: 'https://example.org', id: 'b' })).status,
+    200,
+  );
+  await invite('reader');
+  const next = (await (await google()).json()).session;
+  const view = await (await read(next)).json();
+  assert.deepEqual(view.members, []);
+  assert.deepEqual(
+    view.drafts.map((d) => d.id),
+    ['a'],
+  );
+  await invite('remove');
+  assert.equal((await read(next)).status, 401);
+  assert.equal((await google()).status, 403);
 });
