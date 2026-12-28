@@ -780,7 +780,11 @@ function Workspace({
                     : 'admin';
             }}
           >
-            {name}
+            {name === 'Dokumen privat'
+              ? 'Dokumentasi privat'
+              : name === 'Kata sandi'
+                ? 'Penyimpanan sandi'
+                : name}
           </button>
         ))}
       </nav>
