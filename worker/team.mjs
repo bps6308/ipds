@@ -8,7 +8,8 @@ export async function googleLogin(env, transport, sql, body, makeSession) {
   if (!valid(body?.code, 2048) || !/^[a-f0-9]{64}$/.test(body.verifier)) deny(400);
   const response = await transport('https://oauth2.googleapis.com/token', {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
       client_secret: env.GOOGLE_CLIENT_SECRET,
@@ -16,13 +17,13 @@ export async function googleLogin(env, transport, sql, body, makeSession) {
       code_verifier: body.verifier,
       redirect_uri: env.SITE,
       grant_type: 'authorization_code',
-    }),
+    }).toString(),
   });
   if (!response.ok) deny(401);
   const { access_token } = await response.json();
   if (!access_token) deny(401);
   const info = await transport('https://openidconnect.googleapis.com/v1/userinfo', {
-    redirect: 'error',
+    redirect: 'manual',
     headers: { Authorization: 'Bearer ' + access_token },
   });
   if (!info.ok) deny(401);
