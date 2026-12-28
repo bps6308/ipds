@@ -690,7 +690,7 @@ export default function Hub() {
             <div>
               <strong>Terhubung</strong>
               <a href="#admin">Kelola konten</a>
-              <a href="https://hsukab.bps.go.id" target="_blank" rel="noopener noreferrer">
+              <a href="https://hulusungaiutarakab.bps.go.id/" target="_blank" rel="noopener noreferrer">
                 Website BPS HSU <ArrowUpRight size={13} />
                 <span className="sr-only"> (tab baru)</span>
               </a>
