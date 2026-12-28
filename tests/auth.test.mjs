@@ -38,7 +38,8 @@ function setup(t) {
   const worker = createWorker(async (url, init) => {
     const path = new URL(url).pathname;
     if (path === '/token') {
-      assert.equal(init.body.get('code_verifier'), auth.verifier);
+      assert.equal(init.redirect, 'manual');
+      assert.equal(new URLSearchParams(init.body).get('code_verifier'), auth.verifier);
       return Response.json({ access_token: 'google-test' });
     }
     if (path === '/v1/userinfo') return Response.json(state.google);
