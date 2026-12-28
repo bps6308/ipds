@@ -302,7 +302,7 @@ export default function Hub() {
       <main id="main-content" className="main-container">
         {page === 'admin' ? (
           <Suspense fallback={<p className="admin-loading">Memuat ruang pengelola…</p>}>
-            <Admin />
+            <Admin sectionId={route.id} />
           </Suspense>
         ) : page === 'beranda' ? (
           <>

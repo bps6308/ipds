@@ -3,6 +3,44 @@ export type Session = { id: number; login: string; session: string; expires: num
 const worker = (import.meta.env.VITE_AUTH_WORKER_URL || '').trim().replace(/\/+$/, '');
 const site = new URL(import.meta.env.BASE_URL, location.origin).href;
 const storageKey = 'ipds.oauth';
+const sessionKey = 'ipds.admin:' + site;
+export function forgetSession() {
+  sessionStorage.removeItem(sessionKey);
+}
+function savedSession(): Session | null {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
+    if (!value) return null;
+    if (
+      Number.isSafeInteger(value.id) &&
+      value.id > 0 &&
+      typeof value.login === 'string' &&
+      typeof value.session === 'string' &&
+      /^[A-Za-z0-9+/]{43}=$/.test(value.session) &&
+      Number.isSafeInteger(value.expires) &&
+      value.expires > Date.now() &&
+      value.expires <= Date.now() + 3600000
+    )
+      return value;
+  } catch {
+    /* Ignore corrupt tab data. */
+  }
+  forgetSession();
+  return null;
+}
+async function restore(value: Session) {
+  try {
+    await request('/api/repos/bps6308/ipds/git/ref/heads/main', {
+      headers: { Authorization: 'Bearer ' + value.session },
+    });
+  } catch (error) {
+    forgetSession();
+    throw error;
+  }
+  if (savedSession()?.session !== value.session)
+    throw Error('Sesi berakhir. Silakan masuk kembali.');
+  return value;
+}
 const random = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
     v.toString(16).padStart(2, '0'),
@@ -36,7 +74,10 @@ export async function signIn() {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replace(/=+$/, '');
-  sessionStorage.setItem(storageKey, JSON.stringify({ state, verifier, time: Date.now() }));
+  sessionStorage.setItem(
+    storageKey,
+    JSON.stringify({ state, verifier, time: Date.now(), route: location.hash }),
+  );
   const params = new URLSearchParams({
     client_id: config.client,
     redirect_uri: site,
@@ -59,21 +100,28 @@ export function captureLogin() {
     if (!flow || flow.state !== query.get('state') || Date.now() - flow.time > 600000)
       throw new Error('Permintaan login tidak cocok atau kedaluwarsa. Silakan coba lagi.');
     if (!query.get('code')) throw new Error('Login GitHub dibatalkan.');
+    if (flow.route === '#admin/brankas' || flow.route === '#admin/privat')
+      history.replaceState(null, '', site + flow.route);
     const response = await request('/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: query.get('code'), verifier: flow.verifier }),
     });
-    return response.json() as Promise<Session>;
+    const value: Session = await response.json();
+    sessionStorage.setItem(sessionKey, JSON.stringify(value));
+    return value;
   })();
   void pending.catch(() => {});
 }
 export function takeLogin() {
   const result = pending;
   pending = undefined;
-  return result;
+  if (result) return result;
+  const saved = savedSession();
+  return saved ? restore(saved) : undefined;
 }
 export function signOut(session: Session) {
+  forgetSession();
   void request('/logout', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + session.session },
@@ -86,7 +134,7 @@ export const githubTransport: typeof fetch = (url, init) => {
     throw new Error('Tujuan GitHub tidak diizinkan.');
   return fetch(worker + '/api' + url.slice('https://api.github.com'.length), init);
 };
-export const hasLogin = () => !!pending;
+export const hasLogin = () => !!pending || !!savedSession();
 export async function privateRequest<T>(session: Session, id = '', payload?: unknown): Promise<T> {
   const response = await fetch(worker + '/private' + (id ? '/' + id : ''), {
     method: payload ? 'POST' : 'GET',

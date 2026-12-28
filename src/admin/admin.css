@@ -1039,3 +1039,115 @@
 .deleted-preview {
   overflow-wrap: anywhere;
 }
+.secure-panel.vault-open {
+  max-width: none;
+}
+.vault-bar,
+.vault-name,
+.vault-actions,
+.vault-actions a {
+  display: flex;
+  align-items: center;
+}
+.vault-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.vault-info {
+  font-size: 13px;
+  color: var(--ink-light);
+  margin: 0 0 20px;
+}
+.vault-info summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.vault-info p {
+  margin-top: 10px;
+  max-width: 75ch;
+}
+.vault-search {
+  position: relative;
+}
+.vault-search svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-light);
+}
+.vault-search input {
+  padding-left: 40px;
+  height: 42px;
+}
+.vault-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  padding: 16px 0;
+}
+.vault-row small,
+.vault-row code {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-light);
+}
+.vault-row code {
+  white-space: pre-wrap;
+  user-select: all;
+}
+.vault-name {
+  gap: 12px;
+}
+.vault-name > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--muted);
+  font-weight: 600;
+}
+.vault-actions {
+  flex-wrap: wrap;
+}
+.vault-actions a {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.vault-actions a:hover {
+  background: var(--muted);
+}
+.vault-actions [aria-pressed='true'],
+.vault-row .vault-warning {
+  color: var(--primary);
+}
+.vault-empty {
+  text-align: center;
+  padding: 40px 0;
+  color: var(--ink-light);
+}
+.vault-open form {
+  max-width: 660px;
+  width: 100%;
+  margin: auto;
+}
+@media (max-width: 780px) {
+  .vault-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .vault-actions {
+    justify-content: space-between;
+  }
+  .vault-actions button,
+  .vault-actions a {
+    height: 40px;
+  }
+}

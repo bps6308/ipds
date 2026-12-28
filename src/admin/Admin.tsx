@@ -95,6 +95,7 @@ import {
   repository,
   signIn,
   signOut,
+  forgetSession,
   takeLogin,
   hasLogin,
   type Session,
@@ -103,7 +104,7 @@ const authError = (e: unknown) =>
   e instanceof TypeError
     ? 'Layanan login tidak dapat dijangkau. Periksa koneksi dan alamat Worker.'
     : errorText(e);
-export default function Admin() {
+export default function Admin({ sectionId }: { sectionId: string | null }) {
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(hasLogin);
   const [error, setError] = useState('');
@@ -120,19 +121,23 @@ export default function Admin() {
     if (!session) return;
     const expire = () => {
       if (Date.now() < session.expires) return;
+      forgetSession();
       setSession(null);
       setError('Sesi berakhir. Masuk lagi untuk membuka draf yang telah diterapkan.');
     };
     const timer = setTimeout(expire, Math.max(0, session.expires - Date.now() + 100));
     window.addEventListener('focus', expire);
+    window.addEventListener('pageshow', expire);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('focus', expire);
+      window.removeEventListener('pageshow', expire);
     };
   }, [session]);
   if (session)
     return (
       <Workspace
+        sectionId={sectionId}
         session={session}
         logout={() => {
           signOut(session);
@@ -181,10 +186,23 @@ export default function Admin() {
     </section>
   );
 }
-function Workspace({ session, logout }: { session: Session; logout: () => void }) {
+function Workspace({
+  session,
+  logout,
+  sectionId,
+}: {
+  session: Session;
+  logout: () => void;
+  sectionId: string | null;
+}) {
   const [draft, setDraft] = useState<AdminDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
-  const [space, setSpace] = useState('Konten publik');
+  const space =
+    sectionId === 'brankas'
+      ? 'Kata sandi'
+      : sectionId === 'privat'
+        ? 'Dokumen privat'
+        : 'Konten publik';
   const [section, setSection] = useState<'app' | 'doc'>('app');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -704,13 +722,24 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
           <a className="breadcrumb" href="#beranda">
             <ArrowLeft size={13} /> Kembali ke portal
           </a>
-          <div className="eyebrow">RUANG PENGELOLA</div>
-          <h1>
-            Rawat konten.
-            <br />
-            Bagikan manfaat<span className="title-dot">.</span>
-          </h1>
-          <p>Tambah, edit, dan preview. Terbitkan saat semuanya siap.</p>
+          {space === 'Kata sandi' ? (
+            <>
+              <div className="eyebrow">RUANG PRIBADI</div>
+              <h1>
+                Brankas<span className="title-dot">.</span>
+              </h1>
+            </>
+          ) : (
+            <>
+              <div className="eyebrow">RUANG PENGELOLA</div>
+              <h1>
+                Rawat konten.
+                <br />
+                Bagikan manfaat<span className="title-dot">.</span>
+              </h1>
+              <p>Tambah, edit, dan preview. Terbitkan saat semuanya siap.</p>
+            </>
+          )}
         </div>
         <div className="admin-connection">
           <span className={connected ? 'connection-label online' : 'connection-label'}>
@@ -742,7 +771,14 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
             key={name}
             disabled={!!busy}
             aria-pressed={space === name}
-            onClick={() => setSpace(name)}
+            onClick={() => {
+              window.location.hash =
+                name === 'Kata sandi'
+                  ? 'admin/brankas'
+                  : name === 'Dokumen privat'
+                    ? 'admin/privat'
+                    : 'admin';
+            }}
           >
             {name}
           </button>
