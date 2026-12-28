@@ -1,5 +1,11 @@
 export const repository = { owner: 'bps6308', repo: 'ipds', branch: 'main' } as const;
-export type Session = { id: number; login: string; session: string; expires: number };
+export type Session = {
+  id: number;
+  login: string;
+  session: string;
+  expires: number;
+  provider?: 'google';
+};
 const worker = (import.meta.env.VITE_AUTH_WORKER_URL || '').trim().replace(/\/+$/, '');
 const site = new URL(import.meta.env.BASE_URL, location.origin).href;
 const storageKey = 'ipds.oauth';
@@ -12,8 +18,7 @@ function savedSession(): Session | null {
     const value = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
     if (!value) return null;
     if (
-      Number.isSafeInteger(value.id) &&
-      value.id > 0 &&
+      (value.provider === 'google' || (Number.isSafeInteger(value.id) && value.id > 0)) &&
       typeof value.login === 'string' &&
       typeof value.session === 'string' &&
       /^[A-Za-z0-9+/]{43}=$/.test(value.session) &&
@@ -30,9 +35,12 @@ function savedSession(): Session | null {
 }
 async function restore(value: Session) {
   try {
-    await request('/api/repos/bps6308/ipds/git/ref/heads/main', {
-      headers: { Authorization: 'Bearer ' + value.session },
-    });
+    await request(
+      value.provider === 'google' ? '/team' : '/api/repos/bps6308/ipds/git/ref/heads/main',
+      {
+        headers: { Authorization: 'Bearer ' + value.session },
+      },
+    );
   } catch (error) {
     forgetSession();
     throw error;
@@ -55,6 +63,16 @@ async function request(path: string, init?: RequestInit) {
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
   });
+  if (path === '/google' && response.status === 403)
+    throw Error('Gunakan akun Gmail atau Google Workspace yang sudah diundang.');
+  if (path.startsWith('/team') && !response.ok)
+    throw Error(
+      response.status === 409
+        ? 'Versi berubah. Salin suntingan Anda lalu muat ulang.'
+        : response.status === 401 || response.status === 403
+          ? 'Periksa sesi dan izin anggota. Masuk kembali untuk memperbarui akses.'
+          : 'Periksa data dan konfigurasi tim.',
+    );
   if (response.status === 403)
     throw new Error(
       'Akses ditolak. Pastikan akun memiliki izin tulis di bps6308/ipds dan aplikasi disetujui organisasi.',
@@ -63,8 +81,13 @@ async function request(path: string, init?: RequestInit) {
   if (!response.ok) throw new Error('Layanan login belum siap. Periksa konfigurasi Worker.');
   return response;
 }
-export async function signIn() {
+export async function googleConfigured() {
   const config = await (await request('/config')).json();
+  return config.site === site && Boolean(config.google);
+}
+export async function signIn(google = false) {
+  const config = await (await request('/config')).json();
+  if (google && !config.google) throw Error('Login Google belum dikonfigurasi.');
   if (config.site !== site)
     throw new Error('Alamat portal tidak sesuai dengan pengaturan SITE di Worker.');
   const state = random(),
@@ -76,17 +99,21 @@ export async function signIn() {
     .replace(/=+$/, '');
   sessionStorage.setItem(
     storageKey,
-    JSON.stringify({ state, verifier, time: Date.now(), route: location.hash }),
+    JSON.stringify({ state, verifier, google, time: Date.now(), route: location.hash }),
   );
   const params = new URLSearchParams({
-    client_id: config.client,
+    client_id: google ? config.google : config.client,
     redirect_uri: site,
-    scope: 'public_repo',
+    scope: google ? 'openid email' : 'public_repo',
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });
-  location.assign('https://github.com/login/oauth/authorize?' + params);
+  if (google) {
+    params.set('response_type', 'code');
+    params.set('prompt', 'select_account');
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + params);
+  } else location.assign('https://github.com/login/oauth/authorize?' + params);
 }
 let pending: Promise<Session> | undefined;
 export function captureLogin() {
@@ -99,15 +126,15 @@ export function captureLogin() {
     const flow = saved && JSON.parse(saved);
     if (!flow || flow.state !== query.get('state') || Date.now() - flow.time > 600000)
       throw new Error('Permintaan login tidak cocok atau kedaluwarsa. Silakan coba lagi.');
-    if (!query.get('code')) throw new Error('Login GitHub dibatalkan.');
+    if (!query.get('code')) throw new Error('Login dibatalkan.');
     if (flow.route === '#admin/brankas' || flow.route === '#admin/privat')
       history.replaceState(null, '', site + flow.route);
-    const response = await request('/exchange', {
+    const response = await request(flow.google ? '/google' : '/exchange', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: query.get('code'), verifier: flow.verifier }),
     });
-    const value: Session = await response.json();
+    const value: Session = { id: 0, ...(await response.json()) };
     sessionStorage.setItem(sessionKey, JSON.stringify(value));
     return value;
   })();
@@ -122,11 +149,19 @@ export function takeLogin() {
 }
 export function signOut(session: Session) {
   forgetSession();
-  void request('/logout', {
+  void request(session.provider === 'google' ? '/team/logout' : '/logout', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + session.session },
     keepalive: true,
   }).catch(() => {});
+}
+export async function teamRequest(session: Session, path = '', body?: unknown) {
+  const response = await request('/team' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + session.session, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return response.json();
 }
 export const githubTransport: typeof fetch = (url, init) => {
   const prefix = 'https://api.github.com/repos/bps6308/ipds/';
