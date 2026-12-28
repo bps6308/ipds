@@ -686,6 +686,8 @@ export default function Hub() {
               <a href="#aplikasi">Aplikasi</a>
               <a href="#tools">Tools</a>
               <a href="#dokumentasi">Dokumentasi</a>
+              <a href="./privasi.html">Kebijakan Privasi</a>
+              <a href="./ketentuan.html">Syarat dan Ketentuan</a>
             </div>
             <div>
               <strong>Terhubung</strong>
