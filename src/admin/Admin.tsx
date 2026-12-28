@@ -3,6 +3,7 @@ import { topicName } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
 import { PrivateDocs } from './PrivateDocs';
 import { Vault } from './Vault';
+import { Team } from './Team';
 import { removedMedia } from '@/lib/content';
 import { useEffectEvent, useEffect, useRef, useState } from 'react';
 import {
@@ -91,6 +92,7 @@ function downloadJson(value: unknown) {
 
 import {
   configured,
+  googleConfigured,
   githubTransport,
   repository,
   signIn,
@@ -107,6 +109,13 @@ const authError = (e: unknown) =>
 export default function Admin({ sectionId }: { sectionId: string | null }) {
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState(hasLogin);
+  const [googleReady, setGoogleReady] = useState(false);
+  useEffect(() => {
+    if (configured && !session && !busy)
+      void googleConfigured()
+        .then(setGoogleReady)
+        .catch(() => setGoogleReady(false));
+  }, [session, busy]);
   const [error, setError] = useState('');
   useEffect(() => {
     const login = takeLogin();
@@ -134,6 +143,18 @@ export default function Admin({ sectionId }: { sectionId: string | null }) {
       window.removeEventListener('pageshow', expire);
     };
   }, [session]);
+  if (session?.provider === 'google')
+    return (
+      <section className="admin-page">
+        <Team
+          session={session}
+          logout={() => {
+            signOut(session);
+            setSession(null);
+          }}
+        />
+      </section>
+    );
   if (session)
     return (
       <Workspace
@@ -156,7 +177,9 @@ export default function Admin({ sectionId }: { sectionId: string | null }) {
           setBusy(true);
           setError('');
           try {
-            await signIn();
+            const google =
+              (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'google';
+            await signIn(google);
           } catch (e) {
             setError(authError(e));
             setBusy(false);
@@ -170,8 +193,14 @@ export default function Admin({ sectionId }: { sectionId: string | null }) {
           Masuk admin<span className="title-dot">.</span>
         </h1>
         <p>
-          Gunakan akun GitHub dengan akses tulis ke <strong>bps6308/ipds</strong>.
+          {googleReady && 'Anggota undangan masuk dengan Google. '}Pengelola publikasi menggunakan
+          GitHub.
         </p>
+        {googleReady && (
+          <Button type="submit" value="google" variant="outline" disabled={!configured || busy}>
+            Masuk dengan Google
+          </Button>
+        )}
         <Button type="submit" disabled={!configured || busy}>
           <Github size={16} />
           {busy ? 'Memeriksa akses…' : 'Masuk dengan GitHub'}
@@ -198,11 +227,13 @@ function Workspace({
   const [draft, setDraft] = useState<AdminDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
   const space =
-    sectionId === 'brankas'
-      ? 'Kata sandi'
-      : sectionId === 'privat'
-        ? 'Dokumen privat'
-        : 'Konten publik';
+    sectionId === 'tim' && session.login === 'bps6308'
+      ? 'Tim'
+      : sectionId === 'brankas'
+        ? 'Kata sandi'
+        : sectionId === 'privat'
+          ? 'Dokumen privat'
+          : 'Konten publik';
   const [section, setSection] = useState<'app' | 'doc'>('app');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -766,18 +797,25 @@ function Workspace({
         </div>
       </div>
       <nav className="space-tabs" aria-label="Ruang admin">
-        {['Konten publik', 'Dokumen privat', 'Kata sandi'].map((name) => (
+        {[
+          'Konten publik',
+          'Dokumen privat',
+          'Kata sandi',
+          ...(session.login === 'bps6308' ? ['Tim'] : []),
+        ].map((name) => (
           <button
             key={name}
             disabled={!!busy}
             aria-pressed={space === name}
             onClick={() => {
               window.location.hash =
-                name === 'Kata sandi'
-                  ? 'admin/brankas'
-                  : name === 'Dokumen privat'
-                    ? 'admin/privat'
-                    : 'admin';
+                name === 'Tim'
+                  ? 'admin/tim'
+                  : name === 'Kata sandi'
+                    ? 'admin/brankas'
+                    : name === 'Dokumen privat'
+                      ? 'admin/privat'
+                      : 'admin';
             }}
           >
             {name === 'Dokumen privat'
@@ -788,7 +826,43 @@ function Workspace({
           </button>
         ))}
       </nav>
-      {space === 'Dokumen privat' ? (
+      {space === 'Tim' ? (
+        <Team
+          session={session}
+          publish={(d) => {
+            const id = slugify(d.title);
+            window.location.hash = 'admin';
+            setSection(d.kind);
+            if (d.kind === 'app')
+              openEditor({
+                kind: 'app',
+                item: {
+                  id,
+                  name: d.title,
+                  category: d.category,
+                  description: d.body,
+                  url: d.url,
+                  icon: 'globe',
+                  color: 'blue',
+                  tag: 'Aplikasi',
+                },
+              });
+            else
+              openEditor({
+                kind: 'doc',
+                item: {
+                  id,
+                  title: d.title,
+                  category: d.category,
+                  description: '',
+                  icon: 'book',
+                  minutes: 3,
+                },
+                body: d.body,
+              });
+          }}
+        />
+      ) : space === 'Dokumen privat' ? (
         <PrivateDocs session={session} />
       ) : space === 'Kata sandi' ? (
         <Vault session={session} />

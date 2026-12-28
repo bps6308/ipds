@@ -1151,3 +1151,24 @@
     height: 40px;
   }
 }
+.team-entry,
+.team-members {
+  border-top: 1px solid var(--border);
+  padding: 14px 0;
+}
+.team-entry summary,
+.team-members summary {
+  cursor: pointer;
+}
+.team-entry[open],
+.team-members[open] {
+  display: grid;
+  gap: 14px;
+}
+.team-members select,
+.secure-panel form select {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+}
