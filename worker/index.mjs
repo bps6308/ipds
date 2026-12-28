@@ -1,3 +1,4 @@
+import { googleLogin, teamRoute } from './team.mjs';
 const root = '/repos/bps6308/ipds';
 const api = 'https://api.github.com';
 const sha = /^[0-9a-f]{40}$/;
@@ -40,11 +41,20 @@ async function handle(req, env, transport) {
   if (method === 'OPTIONS') return new Response(null, { status: 204 });
   if (!env.CLIENT_ID || !env.CLIENT_SECRET) fail(503);
   if (pathname === '/config' && method === 'GET')
-    return Response.json({ client: env.CLIENT_ID, site: env.SITE });
+    return Response.json({
+      client: env.CLIENT_ID,
+      site: env.SITE,
+      google: env.GOOGLE_CLIENT_SECRET ? env.GOOGLE_CLIENT_ID : undefined,
+    });
   const json = async () => {
     if (req.headers.get('Content-Type') !== 'application/json') fail(400);
     return req.json().catch(() => fail(400));
   };
+  if (pathname === '/google' && method === 'POST')
+    return googleLogin(env, transport, sql, await json(), async () => {
+      const session = base64(crypto.getRandomValues(new Uint8Array(32)));
+      return { session, id: (await keys(session)).id };
+    });
   let token;
   async function github(path, body, verb = 'GET') {
     const response = await transport(api + path, {
@@ -109,6 +119,19 @@ async function handle(req, env, transport) {
   const bearer = req.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9+/]{43}=)$/)?.[1];
   if (!bearer) fail(401);
   const { id, key } = await keys(bearer);
+  if (pathname === '/team/logout' && method === 'POST') {
+    await sql('DELETE FROM team_sessions WHERE id=?', id).run();
+    return Response.json({ ok: true });
+  }
+  const team = pathname === '/team' || pathname.startsWith('/team/');
+  if (team) {
+    const actor = await sql(
+      'SELECT m.email,m.role FROM members m JOIN team_sessions s ON m.subject=s.subject AND m.generation=s.generation WHERE s.id=? AND s.expires>?',
+      id,
+      Date.now(),
+    ).first();
+    if (actor) return teamRoute(pathname, method, sql, json, actor);
+  }
   if (pathname === '/logout' && method === 'POST') {
     await sql('DELETE FROM sessions WHERE id=?', id).run();
     return new Response(null, { status: 204 });
@@ -122,6 +145,12 @@ async function handle(req, env, transport) {
       bytes(row.secret.slice(16)),
     ),
   );
+  if (team) {
+    await access();
+    const user = await (await github('/user')).json();
+    if (user.login !== 'bps6308') fail(403);
+    return teamRoute(pathname, method, sql, json, { role: 'admin', email: '@bps6308' });
+  }
   if (pathname === '/vault') {
     if (search) fail(400);
     await access();
@@ -330,6 +359,7 @@ export function createWorker(transport = fetch) {
   return {
     async scheduled(_, env) {
       await env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(Date.now()).run();
+      await env.DB.prepare('DELETE FROM team_sessions WHERE expires<=?').bind(Date.now()).run();
     },
     async fetch(req, env) {
       const origin = new URL(env.SITE).origin;
