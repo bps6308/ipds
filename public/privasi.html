@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kebijakan Privasi · IPDS Digital Hub</title>
+  <link rel="stylesheet" href="./kebijakan.css">
+</head>
+<body>
+  <header><a href="./"><img src="./6308.png" width="54" height="36" alt="">IPDS Digital Hub</a></header>
+  <main>
+    <h1>Kebijakan Privasi</h1>
+    <small>Diperbarui 28 Desember 2026</small>
+    <p>IPDS Digital Hub menyediakan direktori aplikasi, alat bantu, dan panduan kerja. Anda bisa menjelajahi halaman publik tanpa masuk.</p>
+    <h2>Saat Anda mengunjungi portal</h2>
+    <p>GitHub Pages menyajikan halaman publik. Browser menyimpan pilihan tema dan favorit di perangkat Anda. Anda dapat menghapusnya lewat pengaturan data situs di browser. Saat membuka tautan luar, kebijakan situs tujuan berlaku.</p>
+    <h2>Saat Anda masuk dengan Google</h2>
+    <p>Portal meminta izin <code>openid</code> dan <code>email</code>. Cloudflare Worker menggunakan token Google untuk memeriksa alamat email terverifikasi, identitas unik akun, dan informasi domain bila tersedia. Portal mencocokkannya dengan undangan dan menentukan hak akses Anda. Token akses Google hanya digunakan saat proses masuk.</p>
+    <p>Cloudflare D1 menyimpan email undangan, identitas akun Google setelah login, dan peran selama keanggotaan aktif. Admin tim dapat melihat email, peran, dan status keanggotaan. Saat akses dicabut, sistem menghapus entri anggota dan menolak sesi lama pada permintaan berikutnya.</p>
+    <h2>Siapa yang dapat melihat tulisan Anda</h2>
+    <p>Editor dan admin dapat membaca draf tim. Pembaca internal dapat membaca panduan yang dibagikan kepada mereka. Data panduan yang dibagikan juga memuat alamat email penyunting terakhir. Draf dan keterangan penyunting tersimpan di D1 sampai diperbarui atau dihapus, termasuk setelah anggota keluar dari tim.</p>
+    <p>Pengelola dapat menyalin draf ke editor publik. Konten yang diterbitkan melalui GitHub dapat dibaca siapa saja dan salinannya bisa tetap ada dalam riwayat repositori.</p>
+    <h2>Sesi dan data pengelola</h2>
+    <p>Sesi berlaku hingga satu jam. Browser menyimpan informasi sesi di tab aktif. Saat Anda memilih <strong>Keluar</strong>, portal menghapus sesi dari tab dan meminta server mencabutnya. Server membersihkan sesi kedaluwarsa secara berkala.</p>
+    <p>Untuk pengelola GitHub, Worker memeriksa izin repositori dan menyimpan token GitHub terenkripsi selama sesi. Draf publik dapat tersimpan di browser. Dokumen privat dan gambar tersimpan di D1. Brankas dienkripsi di perangkat sebelum disimpan di D1 dengan identitas akun GitHub.</p>
+    <h2>Mengelola data Anda</h2>
+    <p>Untuk melihat, memperbaiki, atau meminta penghapusan data, hubungi <a href="mailto:ipds6308@gmail.com">ipds6308@gmail.com</a> dari alamat yang Anda gunakan. Sebutkan data atau judul draf yang dimaksud. Hindari menyertakan kata sandi atau kode verifikasi.</p>
+    <p>Anda juga dapat mencabut koneksi melalui <a href="https://myaccount.google.com/connections">pengaturan akun Google</a>. Untuk menghapus catatan keanggotaan atau draf, ajukan permintaan terpisah kepada pengelola.</p>
+  </main>
+  <footer><a href="./">← Kembali ke portal</a><a href="./ketentuan.html">Syarat dan Ketentuan</a></footer>
+</body>
+</html>
