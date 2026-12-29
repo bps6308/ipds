@@ -8,14 +8,14 @@ function database(): Promise<IDBDatabase> {
     request.onerror = () => reject(new Error('Penyimpanan draf tidak tersedia di browser ini.'));
   });
 }
-export async function loadDraft(account: number): Promise<AdminDraft | undefined> {
+export async function loadDraft(account: number | string): Promise<AdminDraft | undefined> {
   const db = await database();
   try {
     const value: AdminDraft | undefined = await new Promise((resolve, reject) => {
       const request = db
         .transaction('drafts')
         .objectStore('drafts')
-        .get('github:' + account);
+        .get(typeof account === 'string' ? 'google:' + account : 'github:' + account);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
@@ -38,12 +38,14 @@ export async function loadDraft(account: number): Promise<AdminDraft | undefined
     db.close();
   }
 }
-export async function saveDraft(account: number, value: AdminDraft): Promise<void> {
+export async function saveDraft(account: number | string, value: AdminDraft): Promise<void> {
   const db = await database();
   try {
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction('drafts', 'readwrite');
-      transaction.objectStore('drafts').put(value, 'github:' + account);
+      transaction
+        .objectStore('drafts')
+        .put(value, typeof account === 'string' ? 'google:' + account : 'github:' + account);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () =>
         reject(new Error('Draf gagal disimpan. Periksa ruang penyimpanan browser.'));

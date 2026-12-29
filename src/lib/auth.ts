@@ -5,6 +5,7 @@ export type Session = {
   session: string;
   expires: number;
   provider?: 'google';
+  role?: 'reader' | 'editor' | 'admin';
 };
 const worker = (import.meta.env.VITE_AUTH_WORKER_URL || '').trim().replace(/\/+$/, '');
 const site = new URL(import.meta.env.BASE_URL, location.origin).href;
@@ -35,12 +36,13 @@ function savedSession(): Session | null {
 }
 async function restore(value: Session) {
   try {
-    await request(
+    const response = await request(
       value.provider === 'google' ? '/team' : '/api/repos/bps6308/ipds/git/ref/heads/main',
       {
         headers: { Authorization: 'Bearer ' + value.session },
       },
     );
+    if (value.provider === 'google') value.role = (await response.json()).role;
   } catch (error) {
     forgetSession();
     throw error;
@@ -65,6 +67,7 @@ async function request(path: string, init?: RequestInit) {
   });
   if (path === '/google' && response.status === 403)
     throw Error('Gunakan akun Gmail atau Google Workspace yang sudah diundang.');
+  if (response.status === 413) throw Error('Pengajuan maksimal 1,85 MB. Kurangi ukuran gambar.');
   if (path.startsWith('/team') && !response.ok)
     throw Error(
       response.status === 409
@@ -170,25 +173,33 @@ export const githubTransport: typeof fetch = (url, init) => {
   return fetch(worker + '/api' + url.slice('https://api.github.com'.length), init);
 };
 export const hasLogin = () => !!pending || !!savedSession();
-export async function privateRequest<T>(session: Session, id = '', payload?: unknown): Promise<T> {
-  const response = await fetch(worker + '/private' + (id ? '/' + id : ''), {
-    method: payload ? 'POST' : 'GET',
-    headers: {
-      Authorization: 'Bearer ' + session.session,
-      ...(payload ? { 'Content-Type': 'application/json' } : {}),
+export async function privateRequest<T>(
+  session: Session,
+  id = '',
+  payload?: unknown,
+  editorial = false,
+): Promise<T> {
+  const response = await fetch(
+    worker + (editorial ? '/team/private' : '/private') + (id ? '/' + id : ''),
+    {
+      method: payload ? 'POST' : 'GET',
+      headers: {
+        Authorization: 'Bearer ' + session.session,
+        ...(payload ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
     },
-    body: payload ? JSON.stringify(payload) : undefined,
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(20000),
-  });
+  );
   if (!response.ok)
     throw new Error(
       response.status === 409
         ? 'Versi berubah. Muat ulang dokumen sebelum melanjutkan.'
         : response.status === 413
           ? 'Ukuran gambar terlalu besar.'
-          : 'Akses dokumen privat gagal. Periksa sesi dan izin GitHub.',
+          : 'Akses dokumen privat gagal. Periksa sesi dan izin akses.',
     );
   return response.json();
 }
@@ -197,7 +208,7 @@ export async function vaultRequest(
   session: Session,
   change?: { revision: number; ciphertext: string },
 ): Promise<CloudVault> {
-  const response = await fetch(worker + '/vault', {
+  const response = await fetch(worker + (session.provider ? '/team/vault' : '/vault'), {
     method: change ? 'POST' : 'GET',
     headers: {
       Authorization: 'Bearer ' + session.session,
@@ -214,9 +225,11 @@ export async function vaultRequest(
         ? 'Perangkat lain sudah menyimpan perubahan. Salin perubahan Anda, lalu kunci dan muat ulang sebelum mengedit kembali.'
         : response.status === 413
           ? 'Brankas melebihi batas 1,5 MB.'
-          : 'Sinkronisasi gagal. Periksa koneksi dan sesi GitHub.',
+          : 'Sinkronisasi gagal. Periksa koneksi dan sesi login.',
     );
   const data = await response.json();
+  if (change && session.role === 'editor' && data.ok === true)
+    return { revision: change.revision, ciphertext: null };
   if (
     !Number.isSafeInteger(data.revision) ||
     data.revision < 0 ||
