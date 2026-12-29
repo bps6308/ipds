@@ -364,3 +364,83 @@ test('Google invitations, isolated sessions, role checks and revocation', async 
   assert.equal((await read(next)).status, 401);
   assert.equal((await google()).status, 403);
 });
+
+test('editor proposals, shared private records and encrypted vault require admin approval', async (t) => {
+  const { state, call, login, env, db } = setup(t);
+  Object.assign(env, {
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    SHARED_VAULT_GITHUB_ID: '9',
+  });
+  state.owner = true;
+  const owner = await login();
+  async function member(role) {
+    const email = role + '@gmail.com';
+    await call('/team/member', { email, role }, owner);
+    state.google = { email, email_verified: true, sub: role };
+    return (await (await call('/google', auth)).json()).session;
+  }
+  const editor = await member('editor'),
+    admin = await member('admin'),
+    reader = await member('reader');
+  const queue = '/team/proposals',
+    path = '/team/private/' + crypto.randomUUID();
+  const get = (path, token) => call(path, undefined, token, 'GET');
+  for (const p of [queue, '/team/private', '/team/vault'])
+    assert.equal((await get(p, reader)).status, 403);
+  const latest = () => db.prepare('SELECT id FROM proposals ORDER BY rowid DESC').get().id;
+  const decide = (id, token = admin, action = 'approve') => call(queue, { action, id }, token);
+  const doc = { title: 'Contoh', body: 'lama', images: {}, version: 0 };
+  assert.equal((await call(path.slice(5), doc, owner)).status, 200);
+  assert.equal((await call(path, { ...doc, body: 'baru', version: 1 }, editor)).status, 200);
+  const id = latest();
+  assert.equal((await decide(id, editor)).status, 403);
+  assert.equal((await (await get(path, editor)).json()).body, 'lama');
+  assert.equal((await decide(id)).status, 200);
+  assert.equal((await decide(id)).status, 409);
+  assert.equal((await (await get(path, editor)).json()).body, 'baru');
+  await call(path, { version: 2, remove: true }, editor);
+  assert.equal((await decide(latest(), owner, 'reject')).status, 200);
+  assert.equal((await get(path, editor)).status, 200);
+  await call(path, { version: 2, remove: true }, editor);
+  assert.equal((await decide(latest())).status, 200);
+  assert.equal((await get(path, editor)).status, 404);
+  assert.equal((await call(path, doc, editor)).status, 200);
+  assert.equal((await get(path, editor)).status, 404);
+  assert.equal((await decide(latest(), owner)).status, 200);
+  assert.equal((await get(path, editor)).status, 200);
+  const box = await unlock('only for testing locally');
+  const original = await box.seal([]),
+    next = await box.seal([
+      { id: crypto.randomUUID(), name: 'Sample', user: 'demo', password: 'dummy' },
+    ]);
+  await call('/vault', { revision: 0, ciphertext: original }, owner);
+  const vault = async () => (await get('/team/vault', editor)).json();
+  assert.equal((await vault()).ciphertext, original);
+  for (let i = 0; i < 2; i++)
+    assert.equal(
+      (await call('/team/vault', { revision: 1, ciphertext: next }, editor)).status,
+      200,
+    );
+  assert.equal((await vault()).ciphertext, original);
+  assert.equal((await decide(latest(), editor)).status, 403);
+  assert.equal((await decide(latest(), owner)).status, 200);
+  assert.equal((await vault()).ciphertext, next);
+  assert.equal(db.prepare('SELECT payload FROM proposals WHERE id=?').get(latest()).payload, '{}');
+  assert.equal(
+    (
+      await decide(
+        db.prepare("SELECT id FROM proposals WHERE kind='vault' AND status='pending'").get().id,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (await call(queue, { action: 'submit', title: 'Publik', payload: { version: 1 } }, editor))
+      .status,
+    200,
+  );
+  assert.equal((await decide(latest(), editor)).status, 403);
+  assert.equal((await decide(latest())).status, 200);
+  assert.deepEqual(state.writes, []);
+});
