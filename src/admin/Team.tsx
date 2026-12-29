@@ -94,7 +94,9 @@ export function Team({
               <summary>Kelola anggota ({data.members.length})</summary>
               <p>
                 Daftarkan email Google, lalu bagikan tautan halaman admin kepada anggota. Undangan
-                tidak dikirim otomatis.
+                tidak dikirim otomatis. Editor dan admin dapat membaca semua dokumen privat dan
+                mengunduh brankas terenkripsi. Siapa pun yang mengetahui kata sandi utama dapat
+                membaca seluruh isinya.
               </p>
               <form
                 onSubmit={(e) => {
@@ -107,8 +109,16 @@ export function Team({
                     return;
                   }
                   if (
-                    role === 'admin' &&
-                    !confirm('Beri ' + email + ' izin mengelola anggota dan seluruh draf?')
+                    role !== 'reader' &&
+                    !confirm(
+                      'Beri ' +
+                        email +
+                        ' akses semua dokumen privat dan brankas terenkripsi' +
+                        (role === 'admin'
+                          ? ' serta izin mengelola anggota dan menyetujui perubahan'
+                          : '') +
+                        '?',
+                    )
                   )
                     return;
                   void save('/member', { email, role });
@@ -142,7 +152,10 @@ export function Team({
                               m.email +
                               ' menjadi ' +
                               e.target.selectedOptions[0].text +
-                              '? Sesi lama akan berakhir.',
+                              '? Sesi lama akan berakhir.' +
+                              (['editor', 'admin'].includes(role)
+                                ? ' Peran ini dapat membaca semua dokumen privat dan mengunduh brankas terenkripsi.'
+                                : ''),
                           )
                         )
                           void save('/member', { email: m.email, role });

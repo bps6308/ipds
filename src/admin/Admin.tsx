@@ -3,6 +3,7 @@ import { topicName } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
 import { PrivateDocs } from './PrivateDocs';
 import { Vault } from './Vault';
+import { Proposals } from './Proposals';
 import { Team } from './Team';
 import { removedMedia } from '@/lib/content';
 import { useEffectEvent, useEffect, useRef, useState } from 'react';
@@ -93,6 +94,7 @@ function downloadJson(value: unknown) {
 import {
   configured,
   googleConfigured,
+  teamRequest,
   githubTransport,
   repository,
   signIn,
@@ -143,7 +145,7 @@ export default function Admin({ sectionId }: { sectionId: string | null }) {
       window.removeEventListener('pageshow', expire);
     };
   }, [session]);
-  if (session?.provider === 'google')
+  if (session?.provider === 'google' && !['editor', 'admin'].includes(session.role || ''))
     return (
       <section className="admin-page">
         <Team
@@ -224,16 +226,22 @@ function Workspace({
   logout: () => void;
   sectionId: string | null;
 }) {
+  const google = session.provider === 'google',
+    admin = google ? session.role === 'admin' : session.login === 'bps6308';
+  const account = google ? session.login : session.id;
+
   const [draft, setDraft] = useState<AdminDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
   const space =
-    sectionId === 'tim' && session.login === 'bps6308'
-      ? 'Tim'
-      : sectionId === 'brankas'
-        ? 'Kata sandi'
-        : sectionId === 'privat'
-          ? 'Dokumen privat'
-          : 'Konten publik';
+    sectionId === 'pengajuan' && (google || admin)
+      ? 'Pengajuan'
+      : sectionId === 'tim' && admin
+        ? 'Tim'
+        : sectionId === 'brankas'
+          ? 'Kata sandi'
+          : sectionId === 'privat'
+            ? 'Dokumen privat'
+            : 'Konten publik';
   const [section, setSection] = useState<'app' | 'doc'>('app');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -264,14 +272,21 @@ function Workspace({
 
   const startSync = useEffectEvent((saved?: AdminDraft) => {
     const current = saved ?? emptyDraft();
+    if (google) {
+      if (!changedEntries(current.baseline, current.content).length && !current.images.length) {
+        current.baseline = cloneContent(initialContent);
+        current.content = cloneContent(initialContent);
+      }
+      setMessage('Edit konten, periksa preview, lalu ajukan untuk persetujuan admin.');
+    }
     initialized.current = true;
     setDraft(current);
     setLoaded(true);
-    void connect(current);
+    if (!google) void connect(current);
   });
   useEffect(() => {
     let active = true;
-    loadDraft(session.id)
+    loadDraft(account)
       .then((value) => {
         if (active) startSync(value);
       })
@@ -288,7 +303,7 @@ function Workspace({
       clientRef.current?.disconnect();
       clientRef.current = null;
     };
-  }, [session.id]);
+  }, [account]);
   useEffect(() => {
     if (!dirty && !editorDirty && !draft.pendingCommit) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -301,7 +316,7 @@ function Workspace({
 
   async function persist(next: AdminDraft) {
     if (!initialized.current) return;
-    await saveDraft(session.id, next);
+    await saveDraft(account, next);
     setDraft(next);
     setSuccessSha('');
   }
@@ -407,7 +422,7 @@ function Workspace({
     ask({
       title: `Hapus “${name}”?`,
       description:
-        'Konten akan dihapus dari draf. Perubahan pada situs baru terjadi setelah Anda preview dan menyimpan ke GitHub.',
+        'Konten akan dihapus dari draf. Perubahan pada situs baru terjadi setelah disetujui dan diterbitkan.',
       destructive: true,
       action: async () => {
         const content = cloneContent(draft.content);
@@ -470,7 +485,7 @@ function Workspace({
     setError('');
     setConnected(true);
     try {
-      await saveDraft(session.id, next);
+      await saveDraft(account, next);
     } catch {
       setError('Versi GitHub sudah dimuat, tetapi salinan draf browser gagal disimpan.');
     }
@@ -545,6 +560,26 @@ function Workspace({
       setBusy('');
     }
   }
+  async function propose() {
+    if (!acknowledged || !dirty || busy) return;
+    setBusy('Mengirim draf…');
+    setError('');
+    try {
+      await teamRequest(session, '/proposals', {
+        action: 'submit',
+        title: commitMessage.trim(),
+        payload: { version: 1, baseline: draft.baseline, content: draft.content, images },
+      });
+      setReviewOpen(false);
+      setAcknowledged(false);
+      setMessage('Draf dikirim. Lihat status di Pengajuan.');
+      await persist(emptyDraft());
+    } catch (e) {
+      notifyError(e);
+    } finally {
+      setBusy('');
+    }
+  }
   async function publish() {
     if (!acknowledged || !clientRef.current || !draft.remote || draft.pendingCommit || editorDirty)
       return;
@@ -558,7 +593,7 @@ function Workspace({
         commitMessage,
         async (sha) => {
           const pending = { ...draft, pendingCommit: sha };
-          await saveDraft(session.id, pending);
+          await saveDraft(account, pending);
           setDraft(pending);
         },
       );
@@ -768,29 +803,46 @@ function Workspace({
                 <br />
                 Bagikan manfaat<span className="title-dot">.</span>
               </h1>
-              <p>Tambah, edit, dan preview. Terbitkan saat semuanya siap.</p>
+              <p>
+                {google
+                  ? 'Siapkan draf dan ajukan untuk ditinjau admin.'
+                  : 'Tambah, edit, dan preview. Terbitkan saat semuanya siap.'}
+              </p>
             </>
           )}
         </div>
         <div className="admin-connection">
-          <span className={connected ? 'connection-label online' : 'connection-label'}>
-            <span className="status-dot" />
-            {connected
-              ? 'Terhubung ke GitHub'
-              : busy.startsWith('Memuat konten')
-                ? 'Menghubungkan GitHub…'
-                : 'Mode draf lokal'}
-          </span>
-          {connected && draft.remote && (
-            <small>
-              {draft.remote.repository.owner}/{draft.remote.repository.repo} ·{' '}
-              {draft.remote.repository.branch}
-            </small>
+          {google ? (
+            <span className="connection-label online">
+              <span className="status-dot" />
+              {admin ? 'Admin' : 'Editor'} · Google
+            </span>
+          ) : (
+            <>
+              <span className={connected ? 'connection-label online' : 'connection-label'}>
+                <span className="status-dot" />
+                {connected
+                  ? 'Terhubung ke GitHub'
+                  : busy.startsWith('Memuat konten')
+                    ? 'Menghubungkan GitHub…'
+                    : 'Mode draf lokal'}
+              </span>
+              {connected && draft.remote && (
+                <small>
+                  {draft.remote.repository.owner}/{draft.remote.repository.repo} ·{' '}
+                  {draft.remote.repository.branch}
+                </small>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => void connect()}
+                disabled={!!busy || editorDirty}
+              >
+                <Github size={15} />
+                {connected ? 'Muat ulang GitHub' : 'Coba hubungkan kembali'}
+              </Button>
+            </>
           )}
-          <Button variant="outline" onClick={() => void connect()} disabled={!!busy || editorDirty}>
-            <Github size={15} />
-            {connected ? 'Muat ulang GitHub' : 'Coba hubungkan kembali'}
-          </Button>
           <Button variant="ghost" size="sm" onClick={logout} disabled={!!busy}>
             <Unplug size={14} /> Keluar · @{session.login}
           </Button>
@@ -801,7 +853,8 @@ function Workspace({
           'Konten publik',
           'Dokumen privat',
           'Kata sandi',
-          ...(session.login === 'bps6308' ? ['Tim'] : []),
+          ...(google || admin ? ['Pengajuan'] : []),
+          ...(admin ? ['Tim'] : []),
         ].map((name) => (
           <button
             key={name}
@@ -809,13 +862,15 @@ function Workspace({
             aria-pressed={space === name}
             onClick={() => {
               window.location.hash =
-                name === 'Tim'
-                  ? 'admin/tim'
-                  : name === 'Kata sandi'
-                    ? 'admin/brankas'
-                    : name === 'Dokumen privat'
-                      ? 'admin/privat'
-                      : 'admin';
+                name === 'Pengajuan'
+                  ? 'admin/pengajuan'
+                  : name === 'Tim'
+                    ? 'admin/tim'
+                    : name === 'Kata sandi'
+                      ? 'admin/brankas'
+                      : name === 'Dokumen privat'
+                        ? 'admin/privat'
+                        : 'admin';
             }}
           >
             {name === 'Dokumen privat'
@@ -826,7 +881,22 @@ function Workspace({
           </button>
         ))}
       </nav>
-      {space === 'Tim' ? (
+      {space === 'Pengajuan' ? (
+        <Proposals
+          session={session}
+          admin={admin}
+          load={async (value) => {
+            if (dirty || editorDirty || draft.pendingCommit || draft.images.length)
+              throw Error('Selesaikan draf lokal dahulu.');
+            if (!connected || !draft.remote) throw Error('Hubungkan GitHub dahulu.');
+            validateContent(value.baseline);
+            if (changedEntries(draft.baseline, value.baseline).length)
+              throw Error('Konten GitHub telah berubah. Minta pengajuan baru.');
+            await importDraft(new File([JSON.stringify(value)], 'pengajuan.json'));
+            window.location.hash = 'admin';
+          }}
+        />
+      ) : space === 'Tim' ? (
         <Team
           session={session}
           publish={(d) => {
@@ -863,7 +933,9 @@ function Workspace({
           }}
         />
       ) : space === 'Dokumen privat' ? (
-        <PrivateDocs session={session} />
+        <>
+          <PrivateDocs session={session} editorial={google} />
+        </>
       ) : space === 'Kata sandi' ? (
         <Vault session={session} />
       ) : (
@@ -879,7 +951,7 @@ function Workspace({
             </span>
             <span>
               <CloudUpload size={15} />
-              3. Simpan ke GitHub
+              3. {google ? 'Ajukan ke admin' : 'Simpan ke GitHub'}
             </span>
           </div>
           {error && (
@@ -987,7 +1059,7 @@ function Workspace({
               <h2>{changes.length} perubahan</h2>
               <p>
                 {dirty
-                  ? 'Periksa setiap perubahan sebelum menyimpannya ke GitHub.'
+                  ? 'Periksa setiap perubahan sebelum melanjutkan.'
                   : 'Belum ada perubahan dari versi dasar draf.'}
               </p>
               <div className="change-list">
@@ -1059,9 +1131,11 @@ function Workspace({
                 Batalkan perubahan draf
               </Button>
               <small className="summary-hint">
-                {connected
-                  ? 'Target simpan mengikuti repositori dan branch yang terhubung.'
-                  : 'Coba hubungkan kembali untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
+                {google
+                  ? 'Draf lokal belum dikirim. Gunakan preview untuk mengajukan perubahan.'
+                  : connected
+                    ? 'Target simpan mengikuti repositori dan branch yang terhubung.'
+                    : 'Coba hubungkan kembali untuk menyimpan. Preview dan draf dapat digunakan tanpa koneksi.'}
               </small>
             </aside>
           </div>
@@ -1091,7 +1165,8 @@ function Workspace({
               </Button>
             </div>
             <DialogDescription>
-              Perubahan disimpan ke draf terlebih dahulu, lalu dipreview sebelum dikirim ke GitHub.
+              Perubahan disimpan ke draf terlebih dahulu, lalu dipreview sebelum diajukan atau
+              diterbitkan.
             </DialogDescription>
           </DialogHeader>
           {editor && (
@@ -1489,7 +1564,7 @@ function Workspace({
           </div>
           <div className="publish-panel">
             <label>
-              Pesan commit
+              {google ? 'Ringkasan pengajuan' : 'Pesan commit'}
               <Input
                 value={commitMessage}
                 maxLength={200}
@@ -1508,9 +1583,11 @@ function Workspace({
               </span>
             </label>
             <p className="small muted">
-              {connected && draft.remote
-                ? `Tujuan: ${draft.remote.repository.owner}/${draft.remote.repository.repo} · branch ${draft.remote.repository.branch}. Perubahan akan tampil setelah deployment berhasil.`
-                : 'Draf dapat dipreview sekarang. Coba hubungkan kembali dari halaman admin untuk menerbitkan.'}
+              {google
+                ? 'Pengajuan disimpan di D1. Hanya pengelola GitHub dapat menerbitkan setelah persetujuan.'
+                : connected && draft.remote
+                  ? `Tujuan: ${draft.remote.repository.owner}/${draft.remote.repository.repo} · branch ${draft.remote.repository.branch}. Perubahan akan tampil setelah deployment berhasil.`
+                  : 'Draf dapat dipreview sekarang. Coba hubungkan kembali dari halaman admin untuk menerbitkan.'}
             </p>
             {error && (
               <p className="error-message" role="alert">
@@ -1540,10 +1617,9 @@ function Workspace({
               ) : (
                 <Button
                   className="primary-button"
-                  onClick={() => void publish()}
+                  onClick={() => void (google ? propose() : publish())}
                   disabled={
-                    !connected ||
-                    !draft.remote ||
+                    (!google && (!connected || !draft.remote)) ||
                     !acknowledged ||
                     !commitMessage.trim() ||
                     !!busy ||
@@ -1551,7 +1627,7 @@ function Workspace({
                   }
                 >
                   <CloudUpload size={15} />
-                  Simpan ke GitHub
+                  {google ? 'Ajukan ke admin' : 'Simpan ke GitHub'}
                 </Button>
               )}
             </div>

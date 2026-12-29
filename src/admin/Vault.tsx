@@ -19,7 +19,10 @@ import {
 type OpenBox = Awaited<ReturnType<typeof unlock>>;
 import { vaultRequest, type Session, type CloudVault } from '@/lib/auth';
 export function Vault({ session }: { session: Session }) {
-  const [legacy] = useState(() => localStorage.getItem('ipds-vault-v1-' + session.id));
+  const proposing = session.role === 'editor';
+  const [legacy] = useState(() =>
+    session.provider ? null : localStorage.getItem('ipds-vault-v1-' + session.id),
+  );
   const [remote, setRemote] = useState<CloudVault | null>(null);
   const [backup, setBackup] = useState('');
   const stored = remote?.ciphertext;
@@ -109,7 +112,18 @@ export function Vault({ session }: { session: Session }) {
     const initialLock = lockCount.current;
     setBusy(true);
     try {
-      await persist(await box.seal(items), remote.revision);
+      const ciphertext = await box.seal(items);
+      if (proposing) {
+        await vaultRequest(session, { revision: remote.revision, ciphertext });
+        setEditing(null);
+        setShown('');
+        setVisible(false);
+        setMessage(
+          'Draf terenkripsi dikirim. Tunggu persetujuan sebelum mengajukan perubahan lain.',
+        );
+        return;
+      }
+      await persist(ciphertext, remote.revision);
       setShown('');
       if (editing) resetList();
       if (!document.hidden && lockCount.current === initialLock) setBox({ ...box, items });
@@ -165,16 +179,21 @@ export function Vault({ session }: { session: Session }) {
         )}
       </div>
       <p>
-        @{session.login} · Enkripsi di perangkat ini · Terkunci saat tab disembunyikan atau setelah
-        3 menit tanpa aktivitas.
+        {proposing ? 'Brankas bersama · Perubahan perlu persetujuan admin' : '@' + session.login} ·
+        Enkripsi di perangkat ini · Terkunci saat tab disembunyikan atau setelah 3 menit tanpa
+        aktivitas.
       </p>
       <details className="vault-info">
         <summary>Sinkronisasi dan keamanan</summary>
         <p>
-          Akun @{session.login} · Tersinkron melalui Cloudflare D1 saat menyimpan. Buka ulang untuk
-          mengambil perubahan perangkat lain. Enkripsi dan dekripsi dilakukan di perangkat ini.
-          Terkunci saat tab disembunyikan atau setelah 3 menit tanpa aktivitas. Unduh cadangan
-          setelah perubahan. Kehilangan kata sandi utama berarti isi brankas tidak bisa dipulihkan.
+          Akun @{session.login} ·{' '}
+          {proposing
+            ? 'Draf terenkripsi menunggu persetujuan admin di D1.'
+            : 'Tersinkron melalui Cloudflare D1 saat menyimpan.'}{' '}
+          Buka ulang untuk mengambil perubahan perangkat lain. Enkripsi dan dekripsi dilakukan di
+          perangkat ini. Terkunci saat tab disembunyikan atau setelah 3 menit tanpa aktivitas. Unduh
+          cadangan setelah perubahan. Kehilangan kata sandi utama berarti isi brankas tidak bisa
+          dipulihkan.
         </p>
         <p>
           Gunakan perangkat pribadi. Untuk akun penting, gunakan pengelola kata sandi yang telah
@@ -186,6 +205,8 @@ export function Vault({ session }: { session: Session }) {
         <Button disabled={busy} onClick={reload}>
           {message ? 'Coba lagi' : 'Memuat brankas…'}
         </Button>
+      ) : session.provider && !stored ? (
+        <p>Brankas admin belum tersedia.</p>
       ) : !box ? (
         <>
           {legacy && (
@@ -418,7 +439,7 @@ export function Vault({ session }: { session: Session }) {
                 Favorit
               </label>
               <div className="secure-actions">
-                <Button type="submit">Simpan</Button>
+                <Button type="submit">{proposing ? 'Ajukan ke admin' : 'Simpan'}</Button>
                 <Button
                   variant="ghost"
                   type="button"
@@ -557,10 +578,16 @@ export function Vault({ session }: { session: Session }) {
                           variant="ghost"
                           size="icon"
                           aria-label={'Hapus · ' + item.name}
-                          title="Hapus"
+                          title={proposing ? 'Ajukan penghapusan' : 'Hapus'}
                           onClick={() => {
                             if (
-                              confirm('Hapus ' + item.name + ' (' + item.user + ') dari brankas?')
+                              confirm(
+                                (proposing ? 'Ajukan penghapusan ' : 'Hapus ') +
+                                  item.name +
+                                  ' (' +
+                                  item.user +
+                                  ') dari brankas?',
+                              )
                             )
                               void update(items.filter((i) => i.id !== item.id));
                           }}

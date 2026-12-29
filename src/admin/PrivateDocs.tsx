@@ -9,7 +9,15 @@ import { privateRequest, type Session } from '@/lib/auth';
 import { prepareImage } from '@/lib/content';
 type Summary = Topic & { id: string; title: string; version: number };
 type Doc = Summary & { body: string; images: Record<string, string> };
-export function PrivateDocs({ session }: { session: Session }) {
+export function PrivateDocs({
+  session,
+  editorial = false,
+}: {
+  session: Session;
+  editorial?: boolean;
+}) {
+  const proposing = editorial && session.role === 'editor';
+  const [notice, setNotice] = useState('');
   const [reading, setReading] = useState(false);
   const [rows, setRows] = useState<Summary[]>([]),
     [doc, setDoc] = useState<Doc | null>(null),
@@ -19,7 +27,7 @@ export function PrivateDocs({ session }: { session: Session }) {
     [refresh, reload] = useState(0);
   useEffect(() => {
     let active = true;
-    privateRequest<Summary[]>(session)
+    privateRequest<Summary[]>(session, '', undefined, editorial)
       .then((items) => {
         if (active) setRows(items);
       })
@@ -29,7 +37,7 @@ export function PrivateDocs({ session }: { session: Session }) {
     return () => {
       active = false;
     };
-  }, [session, refresh]);
+  }, [session, refresh, editorial]);
   async function run(fn: () => Promise<void>) {
     setError('');
     setBusy(true);
@@ -47,12 +55,24 @@ export function PrivateDocs({ session }: { session: Session }) {
     setPreview(view);
   }
   async function save(value: Doc | Summary, remove = false) {
-    if (remove && !confirm('Hapus dokumen privat beserta gambarnya: ' + value.title + '?')) return;
+    if (
+      remove &&
+      !confirm(
+        (proposing ? 'Ajukan penghapusan ' : 'Hapus dokumen privat beserta gambarnya: ') +
+          value.title +
+          '?',
+      )
+    )
+      return;
     await run(async () => {
       await privateRequest(
         session,
         value.id,
-        remove ? { remove: true, version: value.version } : value,
+        remove ? { remove: true, version: value.version, title: value.title } : value,
+        editorial,
+      );
+      setNotice(
+        proposing ? 'Draf dikirim. Pantau persetujuan di menu Pengajuan.' : 'Perubahan tersimpan.',
       );
       open(null);
       reload((n) => n + 1);
@@ -60,11 +80,12 @@ export function PrivateDocs({ session }: { session: Session }) {
   }
   return (
     <section className="secure-panel">
-      <h2>Dokumen privat</h2>
+      <h2>Dokumentasi privat</h2>
       <p>
-        Semua admin dengan izin tulis dapat membaca dan mengedit. Disimpan di Cloudflare D1,
-        terpisah dari GitHub dan pencarian publik. Gunakan ruang Kata sandi untuk kredensial.
+        Editor dan admin dapat membaca semua dokumen privat. Perubahan editor memerlukan persetujuan
+        admin.
       </p>
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy}>
         {!doc ? (
@@ -110,13 +131,18 @@ export function PrivateDocs({ session }: { session: Session }) {
                         <Button
                           variant="outline"
                           onClick={() =>
-                            run(async () => open(await privateRequest<Doc>(session, d.id), true))
+                            run(async () =>
+                              open(
+                                await privateRequest<Doc>(session, d.id, undefined, editorial),
+                                true,
+                              ),
+                            )
                           }
                         >
                           Buka
                         </Button>
                         <Button variant="ghost" onClick={() => save(d, true)}>
-                          Hapus
+                          {proposing ? 'Ajukan hapus' : 'Hapus'}
                         </Button>
                       </div>
                     ))
@@ -135,7 +161,7 @@ export function PrivateDocs({ session }: { session: Session }) {
                 back={() => open(null)}
                 go={(d) =>
                   run(async () => {
-                    open(await privateRequest<Doc>(session, d.id), true);
+                    open(await privateRequest<Doc>(session, d.id, undefined, editorial), true);
                     window.scrollTo({ top: 0 });
                   })
                 }
@@ -226,7 +252,7 @@ export function PrivateDocs({ session }: { session: Session }) {
                     })
                   }
                 >
-                  Simpan privat
+                  {proposing ? 'Ajukan ke admin' : 'Simpan privat'}
                 </Button>
               )}
               <Button variant="ghost" onClick={() => open(null)}>
