@@ -186,6 +186,24 @@ select:focus-visible {
 .header-favorite.active {
   background: var(--soft);
 }
+.header-admin {
+  margin-left: 0;
+  color: var(--primary);
+}
+.header-admin[aria-current] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+@media (max-width: 375px) {
+  .site-header .header-inner {
+    padding-inline: 10px;
+    gap: 4px;
+  }
+  .site-header .brand > span:last-child {
+    display: none;
+  }
+}
 .favorite-count {
   background: var(--primary);
   color: var(--primary-foreground);

@@ -285,6 +285,16 @@ export default function Hub() {
               <span>Favorit</span>
               {favorites.length > 0 && <span className="favorite-count">{favorites.length}</span>}
             </a>
+            <a
+              href="#admin"
+              aria-label="Admin"
+              title="Admin"
+              aria-current={page === 'admin' ? 'page' : undefined}
+              className="header-favorite header-admin"
+            >
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>Admin</span>
+            </a>
             <Button
               className="mobile-menu"
               variant="ghost"
@@ -505,41 +515,41 @@ export default function Hub() {
           </>
         ) : (
           <>
-            <div className="page-heading">
-              <a className="breadcrumb" href="#beranda">
-                Digital Hub <ChevronRight size={13} /> {pageNames[page]}
-              </a>
-              <div className="eyebrow">
-                {page === 'aplikasi'
-                  ? 'EKOSISTEM DIGITAL BPS'
-                  : page === 'tools'
-                    ? 'UTILITAS KERJA'
-                    : page === 'favorit'
-                      ? 'RUANG ANDA'
-                      : 'CATATAN & PANDUAN'}
-              </div>
-              <h1 tabIndex={-1} ref={headingRef}>
-                {page === 'aplikasi'
-                  ? 'Aplikasi'
-                  : page === 'tools'
-                    ? 'Tools untuk sehari-hari'
-                    : page === 'favorit'
-                      ? 'Yang sering Anda buka'
-                      : activeDoc?.title || 'Sedikit catatan, banyak manfaat'}
-                <span className="title-dot">.</span>
-              </h1>
-              <p>
-                {page === 'aplikasi'
-                  ? 'Lebih mudah menemukan layanan yang Anda butuhkan.'
-                  : page === 'tools'
-                    ? 'Bereskan pekerjaan kecil dan lanjutkan hal yang lebih penting.'
-                    : page === 'favorit'
-                      ? 'Aplikasi pilihan Anda, tersimpan di browser ini.'
-                      : activeDoc
-                        ? `${topicName(activeDoc)} · ${activeDoc.minutes} menit baca`
+            {!(page === 'dokumentasi' && activeDoc) && (
+              <div className="page-heading">
+                <a className="breadcrumb" href="#beranda">
+                  Digital Hub <ChevronRight size={13} /> {pageNames[page]}
+                </a>
+                <div className="eyebrow">
+                  {page === 'aplikasi'
+                    ? 'EKOSISTEM DIGITAL BPS'
+                    : page === 'tools'
+                      ? 'UTILITAS KERJA'
+                      : page === 'favorit'
+                        ? 'RUANG ANDA'
+                        : 'CATATAN & PANDUAN'}
+                </div>
+                <h1 tabIndex={-1} ref={headingRef}>
+                  {page === 'aplikasi'
+                    ? 'Aplikasi'
+                    : page === 'tools'
+                      ? 'Tools untuk sehari-hari'
+                      : page === 'favorit'
+                        ? 'Yang sering Anda buka'
+                        : 'Sedikit catatan, banyak manfaat'}
+                  <span className="title-dot">.</span>
+                </h1>
+                <p>
+                  {page === 'aplikasi'
+                    ? 'Lebih mudah menemukan layanan yang Anda butuhkan.'
+                    : page === 'tools'
+                      ? 'Bereskan pekerjaan kecil dan lanjutkan hal yang lebih penting.'
+                      : page === 'favorit'
+                        ? 'Aplikasi pilihan Anda, tersimpan di browser ini.'
                         : 'Panduan praktis untuk memahami, mengerjakan, dan berbagi.'}
-              </p>
-            </div>
+                </p>
+              </div>
+            )}
 
             {(page === 'aplikasi' || page === 'favorit') && (
               <section className="catalog-section">
@@ -619,7 +629,13 @@ export default function Hub() {
             )}
             {page === 'dokumentasi' &&
               (activeDoc ? (
-                <GuideReader items={documents} current={activeDoc} key={activeDoc.id}>
+                <GuideReader
+                  headingRef={headingRef}
+                  minutes={activeDoc.minutes}
+                  items={documents}
+                  current={activeDoc}
+                  key={activeDoc.id}
+                >
                   <MarkdownContent>
                     {documentSources[`../content/${activeDoc.id}.md`]}
                   </MarkdownContent>
@@ -692,7 +708,11 @@ export default function Hub() {
             <div>
               <strong>Terhubung</strong>
               <a href="#admin">Kelola konten</a>
-              <a href="https://hulusungaiutarakab.bps.go.id/" target="_blank" rel="noopener noreferrer">
+              <a
+                href="https://hulusungaiutarakab.bps.go.id/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 Website BPS HSU <ArrowUpRight size={13} />
                 <span className="sr-only"> (tab baru)</span>
               </a>
