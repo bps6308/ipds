@@ -207,3 +207,116 @@
     flex-basis: 100%;
   }
 }
+
+.guide-reader .article-content {
+  min-width: 0;
+  max-width: 760px;
+  font-size: clamp(16px, 1.2vw, 18px);
+  line-height: 1.85;
+  outline-offset: 4px;
+}
+.guide-reader .article-content .reading-title {
+  display: block;
+  font-size: clamp(32px, 3.5vw, 48px);
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  margin: 16px 0 12px;
+}
+.guide-reader .reading-time {
+  font-size: 13px;
+  color: var(--ink-light);
+  margin-bottom: 30px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 22px;
+}
+.guide-reader .article-content :is(p, li) {
+  color: color-mix(in srgb, var(--foreground) 86%, var(--background));
+  line-height: inherit;
+  font-size: inherit;
+}
+.guide-reader .article-content p {
+  margin: 0 0 1.25em;
+}
+.guide-reader .article-content :is(h2, h3, h4) {
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  margin: 1.65em 0 0.6em;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.guide-reader .article-content h2 {
+  font-size: 1.52em;
+}
+.guide-reader .article-content h3 {
+  font-size: 1.24em;
+}
+.guide-reader .guide-toc {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  margin: 24px 0;
+  padding: 0 0 18px;
+}
+.guide-toc summary {
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+.guide-toc button {
+  color: var(--ink-light);
+  padding: 7px 12px;
+  border-left: 2px solid var(--border);
+  border-radius: 0;
+}
+.guide-toc [aria-current] {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 550;
+  background: linear-gradient(90deg, var(--soft), transparent);
+}
+.guide-reader .guide-pair {
+  font-size: 14px;
+}
+.guide-reader .guide-pair a {
+  text-decoration: none;
+}
+@media (min-width: 821px) {
+  .guide-reader {
+    grid-template-columns: clamp(220px, 23vw, 274px) minmax(0, 1fr);
+    gap: clamp(28px, 5vw, 76px);
+  }
+  .guide-reader aside {
+    padding: 4px 20px 20px 0;
+    border-right: 1px solid var(--border);
+  }
+  .guide-reader aside,
+  .guide-reader .article-content {
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    scrollbar-gutter: stable;
+  }
+  .guide-reader .article-content {
+    padding: 0 clamp(16px, 3vw, 42px) 32px 0;
+  }
+  .guide-reader :is(h2, h3) {
+    scroll-margin-top: 24px;
+  }
+}
+@media (max-width: 820px) {
+  .guide-reader .guide-open {
+    position: sticky;
+    top: 64px;
+    background: var(--background);
+    z-index: 2;
+    width: 100%;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .guide-reader :is(h2, h3) {
+    scroll-margin-top: 130px;
+  }
+}

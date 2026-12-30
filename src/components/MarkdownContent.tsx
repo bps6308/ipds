@@ -1,3 +1,4 @@
+import remarkGfm from 'remark-gfm';
 import ReactMarkdown from 'react-markdown';
 import { defaultUrlTransform } from 'react-markdown';
 import { MEDIA_PATTERN } from '@/lib/content';
@@ -13,6 +14,7 @@ export function MarkdownContent({
 }) {
   return (
     <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
       urlTransform={(url, key) => {
         if (key === 'src') {
           if (privateOnly) return MEDIA_PATTERN.test(url) ? media[url] || '' : '';

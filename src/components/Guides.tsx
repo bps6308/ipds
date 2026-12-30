@@ -163,12 +163,16 @@ function Branch({
 export function GuideReader<T extends Guide>({
   items,
   current,
+  headingRef,
+  minutes,
   children,
   go,
   back,
 }: {
   items: T[];
   current: T;
+  headingRef?: React.Ref<HTMLHeadingElement>;
+  minutes?: number;
   children: ReactNode;
   go?: (d: T) => void;
   back?: () => void;
@@ -177,9 +181,36 @@ export function GuideReader<T extends Guide>({
   const drawer = useRef<HTMLDialogElement>(null),
     article = useRef<HTMLDivElement>(null);
   const [heads, setHeads] = useState<HTMLElement[]>([]);
+  const [active, highlight] = useState(0);
+  const [estimate, setEstimate] = useState(1);
+  const pane = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = pane.current;
+    if (!el) return;
+    const sync = () => {
+      const top = el.getBoundingClientRect().top;
+      const position = window.innerWidth > 820 ? top + 110 : 155;
+      let selected = 0;
+      heads.forEach((h, i) => {
+        if (h.getBoundingClientRect().top <= position) selected = i;
+      });
+      highlight(selected);
+    };
+    sync();
+    el.addEventListener('scroll', sync);
+    window.addEventListener('scroll', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      window.removeEventListener('scroll', sync);
+    };
+  }, [heads]);
+
   useEffect(() => {
     const nodes = Array.from(article.current?.querySelectorAll<HTMLElement>('h2,h3') ?? []);
     setHeads(nodes);
+    setEstimate(
+      Math.max(1, Math.ceil((article.current?.innerText.split(/\s+/).length || 0) / 200)),
+    );
   }, [current.id]);
   const results = items.filter((d) => matchesGuide(d, query));
   const siblings = items.filter((d) => norm(d.category) === norm(current.category));
@@ -206,6 +237,27 @@ export function GuideReader<T extends Guide>({
   }
   const tree = (
     <>
+      {!!heads.length && (
+        <details open className="guide-toc">
+          <summary>Daftar isi · {heads.length} bagian</summary>
+          {heads.map((h, i) => (
+            <button
+              className={h.tagName === 'H3' ? 'indent' : ''}
+              key={i}
+              aria-current={active === i ? 'location' : undefined}
+              onClick={() => {
+                drawer.current?.close();
+                h.tabIndex = -1;
+                h.focus({ preventScroll: true });
+                h.scrollIntoView({ block: 'start' });
+              }}
+            >
+              {h.textContent}
+            </button>
+          ))}
+        </details>
+      )}
+
       <label className="guide-search">
         <Search size={15} />
         <input
@@ -269,7 +321,7 @@ export function GuideReader<T extends Guide>({
           {tree}
         </div>
       </dialog>
-      <article className="article-content">
+      <article ref={pane} tabIndex={0} aria-label={current.title} className="article-content">
         <button className="guide-open" onClick={() => drawer.current?.showModal()}>
           <Menu size={16} /> Daftar panduan
         </button>
@@ -281,25 +333,10 @@ export function GuideReader<T extends Guide>({
           )}{' '}
           › {topicName(current)}
         </nav>
-        {go && <h2>{current.title}</h2>}
-        {!!heads.length && (
-          <details className="guide-toc">
-            <summary>Daftar isi · {heads.length} bagian</summary>
-            {heads.map((h, i) => (
-              <button
-                className={h.tagName === 'H3' ? 'indent' : ''}
-                key={i}
-                onClick={() => {
-                  h.tabIndex = -1;
-                  h.focus({ preventScroll: true });
-                  h.scrollIntoView({ block: 'start' });
-                }}
-              >
-                {h.textContent}
-              </button>
-            ))}
-          </details>
-        )}
+        <h1 className="reading-title" tabIndex={-1} ref={headingRef}>
+          {current.title}
+        </h1>
+        <div className="reading-time">{minutes || estimate} menit baca</div>
         <div ref={article}>{children}</div>
         <nav className="guide-pair" aria-label="Panduan dalam kategori yang sama">
           {[siblings[index - 1], siblings[index + 1]].map(

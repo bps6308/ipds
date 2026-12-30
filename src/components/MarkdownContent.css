@@ -27,3 +27,24 @@
   margin: 18px 0;
   color: var(--ink-light);
 }
+
+.article-content table {
+  display: block;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+  margin: 20px 0;
+  font-size: 0.94em;
+}
+.article-content :is(td, th) {
+  padding: 8px 14px;
+  text-align: left;
+  border: 1px solid var(--border);
+}
+.article-content th {
+  background: var(--soft);
+}
+.article-content hr {
+  margin: 2em 0;
+  border-color: var(--border);
+}
