@@ -1,3 +1,4 @@
+import { GuideEditor } from './GuideEditor';
 import { GuideList, TopicFields } from '@/components/Guides';
 import { topicName } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
@@ -17,7 +18,6 @@ import {
   Eye,
   FileText,
   GitBranch as Github,
-  ImagePlus,
   LoaderCircle,
   Pencil,
   Plus,
@@ -246,9 +246,9 @@ function Workspace({
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorOriginal, setEditorOriginal] = useState('');
+  const [templateVersion, bumpTemplate] = useState(0);
   const [editorPreview, setEditorPreview] = useState(false);
   const [idTouched, setIdTouched] = useState(false);
-  const [imageAlt, setImageAlt] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -259,7 +259,6 @@ function Workspace({
   const [successSha, setSuccessSha] = useState('');
   const [confirmation, setConfirmation] = useState<ConfirmAction | null>(null);
   const clientRef = useRef<GitHubContentClient | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const initialized = useRef(false);
   const editorDirty = editor !== null && JSON.stringify(editor) !== editorOriginal;
   const changes = changedEntries(draft.baseline, draft.content);
@@ -333,7 +332,7 @@ function Workspace({
       setEditorOriginal(JSON.stringify(next));
       setEditorPreview(false);
       setIdTouched(false);
-      setImageAlt('');
+
       setError('');
     };
     if (editorDirty)
@@ -437,39 +436,12 @@ function Workspace({
       },
     });
   }
-  async function insertImage(file?: File) {
-    if (!file || editor?.kind !== 'doc') return;
-    setBusy('Menyiapkan gambar…');
-    setError('');
-    try {
-      const image = await prepareImage(file);
-      if (draft.images.reduce((n, i) => n + i.base64.length * 0.75, 0) + file.size > 12_000_000)
-        throw new Error(
-          'Total gambar draf maksimal 12 MB. Hapus gambar draf yang tidak digunakan.',
-        );
-      const name =
-        imageAlt.trim() || file.name.replace(/\.[^.]+$/, '').replace(/[\u005b\]\r\n]/g, ' ');
-      const alt = name.replace(/[\u005b\]\\\r\n]/g, ' ');
-      const input = textareaRef.current;
-      const position = input?.selectionStart ?? editor.body.length;
-      const end = input?.selectionEnd ?? position;
-      const insertion = `\n\n![${alt}](${image.path})\n\n`;
-      await persist({ ...draft, images: [...draft.images, image] });
-      setEditor((current) =>
-        current?.kind === 'doc'
-          ? {
-              ...current,
-              body: current.body.slice(0, position) + insertion + current.body.slice(end),
-            }
-          : current,
-      );
-      setMessage('Gambar disisipkan ke formulir. Terapkan ke draf setelah selesai menulis.');
-      setImageAlt('');
-    } catch (e) {
-      notifyError(e);
-    } finally {
-      setBusy('');
-    }
+  async function uploadImage(file: File) {
+    const image = await prepareImage(file);
+    if (draft.images.reduce((n, i) => n + i.base64.length * 0.75, 0) + file.size > 12000000)
+      throw Error('Total gambar draf maksimal 12 MB.');
+    await persist({ ...draft, images: [...draft.images, image] });
+    return image;
   }
   async function finishRemote(remote: RemoteSnapshot, sha = '') {
     const next: AdminDraft = {
@@ -1345,67 +1317,35 @@ function Workspace({
                   {editor.kind === 'doc' && (
                     <div className="markdown-editor">
                       <div className="markdown-toolbar">
-                        <label htmlFor="document-body">Isi dokumentasi (Markdown)</label>
+                        <span>Dokumentasi</span>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
+                          onClick={() => {
+                            bumpTemplate((n) => n + 1);
                             setEditor({
                               ...editor,
                               body:
                                 editor.body ||
                                 `# ${editor.item.title || 'Judul dokumentasi'}\n\nPengantar singkat.\n\n## Langkah-langkah\n\n1. Langkah pertama.\n2. Langkah berikutnya.\n\n## Catatan\n\nTambahkan informasi pendukung di sini.\n`,
-                            })
-                          }
+                            });
+                          }}
                           disabled={!!editor.body.trim()}
                         >
                           Gunakan template
                         </Button>
                       </div>
-                      <div className="image-toolbar">
-                        <label>
-                          Deskripsi gambar
-                          <Input
-                            value={imageAlt}
-                            placeholder="Contoh: Tampilan menu pengolahan"
-                            maxLength={180}
-                            onChange={(e) => setImageAlt(e.target.value)}
-                          />
-                        </label>
-                        <label className="upload-button">
-                          <ImagePlus size={15} />
-                          Sisipkan gambar
-                          <input
-                            type="file"
-                            aria-label="Sisipkan gambar dokumentasi"
-                            accept="image/png,image/jpeg,image/webp,image/gif"
-                            disabled={!!busy}
-                            onChange={(e) => {
-                              void insertImage(e.target.files?.[0]);
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <p className="small muted">
-                        PNG, JPEG, WebP, GIF · maks. 2 MB/gambar. Gambar disisipkan pada posisi
-                        kursor. Isi deskripsi untuk pembaca layar.
-                      </p>
-                      <textarea
-                        ref={textareaRef}
-                        id="document-body"
-                        className="markdown-source"
-                        spellCheck={false}
+                      <GuideEditor
+                        key={templateVersion}
                         value={editor.body}
-                        placeholder={'# Judul dokumentasi\n\nTulis panduan Anda…'}
-                        onChange={(e) => setEditor({ ...editor, body: e.target.value })}
+                        media={media}
+                        upload={uploadImage}
+                        change={(body) =>
+                          setEditor((current) =>
+                            current?.kind === 'doc' ? { ...current, body } : current,
+                          )
+                        }
                       />
-                      <div className="markdown-help">
-                        <code>## Judul bagian</code>
-                        <code>**teks tebal**</code>
-                        <code>- Daftar</code>
-                        <code>[Tautan](https://…)</code>
-                      </div>
                       {draft.images.length > 0 && (
                         <details className="image-library">
                           <summary>Gambar draf ({draft.images.length})</summary>

@@ -1,3 +1,4 @@
+import { GuideEditor } from './GuideEditor';
 import { GuideList, GuideReader, TopicFields } from '@/components/Guides';
 import { topicName, type Topic } from '@/lib/topics';
 import { useState, useEffect } from 'react';
@@ -193,41 +194,23 @@ export function PrivateDocs({
                   value={doc}
                   change={(fields) => setDoc({ ...doc, ...fields })}
                 />
-                <label>
-                  Isi dokumentasi (Markdown)
-                  <textarea
-                    rows={10}
-                    maxLength={80000}
-                    value={doc.body}
-                    onChange={(e) => setDoc({ ...doc, body: e.target.value })}
-                  />
-                </label>
-                <label>
-                  Tambahkan gambar privat · total maksimal 1 MB
-                  <input
-                    type="file"
-                    accept="image/png,image/gif,image/jpeg,image/webp"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      void run(async () => {
-                        const image = await prepareImage(file);
-                        const images = {
-                          ...doc.images,
-                          [image.path]: 'data:' + image.mime + ';base64,' + image.base64,
-                        };
-                        if (JSON.stringify(images).length > 1335000)
-                          throw Error('Total gambar maksimal 1 MB.');
-                        setDoc({
-                          ...doc,
-                          images,
-                          body: doc.body + '\n\n![Gambar](' + image.path + ')',
-                        });
-                      });
-                    }}
-                  />
-                </label>
+                <GuideEditor
+                  value={doc.body}
+                  media={doc.images}
+                  privateOnly
+                  change={(body) => setDoc((d) => (d ? { ...d, body } : null))}
+                  upload={async (file) => {
+                    const image = await prepareImage(file);
+                    const images = {
+                      ...doc.images,
+                      [image.path]: 'data:' + image.mime + ';base64,' + image.base64,
+                    };
+                    if (JSON.stringify(images).length > 1335000)
+                      throw Error('Total gambar maksimal 1 MB.');
+                    setDoc((d) => (d ? { ...d, images } : null));
+                    return image;
+                  }}
+                />
               </>
             )}
             <div className="secure-actions">
@@ -242,7 +225,12 @@ export function PrivateDocs({
               </Button>
               {preview && !reading && (
                 <Button
-                  disabled={!doc.category.trim() || !doc.title.trim() || !doc.body.trim()}
+                  disabled={
+                    doc.body.length > 80000 ||
+                    !doc.category.trim() ||
+                    !doc.title.trim() ||
+                    !doc.body.trim()
+                  }
                   onClick={() =>
                     save({
                       ...doc,
