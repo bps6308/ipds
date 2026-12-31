@@ -4,6 +4,7 @@ export type Guide = Topic & {
   title: string;
   description?: string;
   searchText?: string;
+  updated?: number;
 };
 export const topicName = (d: Topic) => [d.category, d.subcategory].filter(Boolean).join(' › ');
 export const norm = (s = '') => s.trim().toLocaleLowerCase('id');

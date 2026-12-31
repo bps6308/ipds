@@ -136,3 +136,28 @@
 .mdxeditor-popup-container {
   z-index: 9999;
 }
+
+.note-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--ink-light);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.note-actions button {
+  border: 1px solid var(--border);
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--foreground);
+}
+.note-actions button:hover {
+  background: var(--soft);
+}
+.dark .guide-compose .guide-writing,
+.dark .guide-compose textarea {
+  color: var(--foreground);
+  background: var(--card);
+}

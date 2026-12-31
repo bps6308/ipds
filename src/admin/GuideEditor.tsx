@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import type { MDXEditorMethods } from '@mdxeditor/editor';
+import { lazy, Suspense, useState, useRef } from 'react';
 import type { UploadedImage } from '@/lib/content';
 import './GuideEditor.css';
 
@@ -11,6 +12,20 @@ export type GuideProps = {
   upload: (file: File) => Promise<UploadedImage>;
 };
 export function GuideEditor(props: GuideProps) {
+  const visual = useRef<MDXEditorMethods>(null);
+  const raw = useRef<HTMLTextAreaElement>(null);
+  function addNote(kind: string) {
+    const block = '\n\n> **' + kind + '** — Tulis pesan di sini.\n\n';
+    const area = raw.current;
+    if (area) {
+      const end = area.selectionEnd;
+      props.change(props.value.slice(0, end) + block + props.value.slice(end));
+      requestAnimationFrame(() => {
+        area.focus();
+        area.setSelectionRange(end + block.indexOf('Tulis'), end + block.length - 2);
+      });
+    } else visual.current?.insertMarkdown(block);
+  }
   const [source, setSource] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -31,9 +46,23 @@ export function GuideEditor(props: GuideProps) {
           </button>
         ))}
       </div>
+      <div className="note-actions">
+        Sisipkan{' '}
+        {['Catatan', 'Tips', 'Peringatan'].map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => addNote(kind)}
+          >
+            {kind}
+          </button>
+        ))}
+      </div>
       {error && <p role="alert">{error}</p>}
       {source ? (
         <textarea
+          ref={raw}
           aria-label="Sumber Markdown"
           spellCheck={false}
           rows={15}
@@ -43,6 +72,7 @@ export function GuideEditor(props: GuideProps) {
       ) : (
         <Suspense fallback={<p role="status">Memuat editor…</p>}>
           <Visual
+            editorRef={visual}
             {...props}
             fallback={() => {
               setSource(true);

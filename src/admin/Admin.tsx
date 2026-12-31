@@ -250,7 +250,7 @@ function Workspace({
           ? 'Tim'
           : sectionId === 'brankas'
             ? 'Kata sandi'
-            : sectionId === 'privat'
+            : sectionId?.split('?')[0] === 'privat'
               ? 'Dokumen privat'
               : 'Konten publik';
   const [section, setSection] = useState<'app' | 'doc'>('app');
@@ -975,7 +975,7 @@ function Workspace({
         />
       ) : space === 'Dokumen privat' ? (
         <>
-          <PrivateDocs session={session} editorial={google} />
+          <PrivateDocs route={sectionId} session={session} editorial={google} />
         </>
       ) : space === 'Kata sandi' ? (
         <Vault session={session} />

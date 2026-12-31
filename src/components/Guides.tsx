@@ -11,6 +11,7 @@ import {
   type Topic,
 } from '@/lib/topics';
 import './Guides.css';
+import { Highlight, ReadingTools } from './ReadingTools';
 
 export function TopicFields({
   value,
@@ -164,6 +165,7 @@ export function GuideReader<T extends Guide>({
   items,
   current,
   bookmark,
+  anchor,
   headingRef,
   minutes,
   children,
@@ -172,6 +174,7 @@ export function GuideReader<T extends Guide>({
 }: {
   items: T[];
   current: T;
+  anchor?: string | null;
   bookmark?: ReactNode;
   headingRef?: React.Ref<HTMLHeadingElement>;
   minutes?: number;
@@ -183,6 +186,23 @@ export function GuideReader<T extends Guide>({
   const drawer = useRef<HTMLDialogElement>(null),
     article = useRef<HTMLDivElement>(null);
   const [heads, setHeads] = useState<HTMLElement[]>([]);
+  const [size, resize] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem('ipds.read.size'));
+      return Number.isInteger(n) && n >= -2 && n <= 6 ? n : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const progress = useRef<HTMLProgressElement>(null);
+  useEffect(() => {
+    if (!anchor) return;
+    const frame = requestAnimationFrame(() => {
+      const h = document.getElementById(anchor);
+      if (h && article.current?.contains(h)) h.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [anchor, current.id]);
   const [active, highlight] = useState(0);
   const [estimate, setEstimate] = useState(1);
   const pane = useRef<HTMLElement>(null);
@@ -192,6 +212,14 @@ export function GuideReader<T extends Guide>({
     const sync = () => {
       const top = el.getBoundingClientRect().top;
       const position = window.innerWidth > 820 ? top + 110 : 155;
+      const desktop = window.innerWidth > 820;
+      const distance = desktop
+        ? el.scrollHeight - el.clientHeight
+        : el.offsetHeight - window.innerHeight + 64;
+      const offset = desktop ? el.scrollTop : 64 - top;
+      if (progress.current)
+        progress.current.value =
+          distance <= 0 ? 100 : Math.min(100, Math.max(0, (offset / distance) * 100));
       let selected = 0;
       heads.forEach((h, i) => {
         if (h.getBoundingClientRect().top <= position) selected = i;
@@ -199,16 +227,23 @@ export function GuideReader<T extends Guide>({
       highlight(selected);
     };
     sync();
+    const observer = new ResizeObserver(sync);
+    if (article.current) observer.observe(article.current);
+    window.addEventListener('resize', sync);
     el.addEventListener('scroll', sync);
     window.addEventListener('scroll', sync);
     return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', sync);
       el.removeEventListener('scroll', sync);
       window.removeEventListener('scroll', sync);
     };
   }, [heads]);
 
   useEffect(() => {
-    const nodes = Array.from(article.current?.querySelectorAll<HTMLElement>('h2,h3') ?? []);
+    const nodes = Array.from(
+      article.current?.querySelectorAll<HTMLElement>('h2,h3,h4,h5,h6') ?? [],
+    );
     setHeads(nodes);
     setEstimate(
       Math.max(1, Math.ceil((article.current?.innerText.split(/\s+/).length || 0) / 200)),
@@ -216,8 +251,21 @@ export function GuideReader<T extends Guide>({
   }, [current.id]);
   const results = items.filter((d) => matchesGuide(d, query));
   const siblings = items.filter((d) => norm(d.category) === norm(current.category));
+  const related = items
+    .filter((d) => d.id !== current.id)
+    .sort((a, b) => {
+      const rank = (d: T) =>
+        Number(norm(d.category) === norm(current.category)) * 4 +
+        Number(!!current.subcategory && norm(current.subcategory) === norm(d.subcategory)) * 2 +
+        Number(
+          d.title.split(/\s+/).some((t) => t.length > 4 && norm(current.title).includes(norm(t))),
+        );
+      return rank(b) - rank(a);
+    })
+    .slice(0, 3);
   const index = siblings.findIndex((d) => d.id === current.id);
   function target(d: T, label: ReactNode) {
+    if (typeof label === 'string') label = <Highlight text={label} query={query} />;
     const active = d.id === current.id ? 'page' : undefined;
     const close = () => drawer.current?.close();
     return go ? (
@@ -254,7 +302,10 @@ export function GuideReader<T extends Guide>({
                 h.scrollIntoView({ block: 'start' });
               }}
             >
-              {h.textContent}
+              {Array.from(h.childNodes)
+                .filter((n) => n.nodeName !== 'BUTTON')
+                .map((n) => n.textContent)
+                .join('')}
             </button>
           ))}
         </details>
@@ -324,6 +375,7 @@ export function GuideReader<T extends Guide>({
         </div>
       </dialog>
       <article ref={pane} tabIndex={0} aria-label={current.title} className="article-content">
+        <progress ref={progress} max={100} aria-label="Progres membaca" className="read-progress" />
         <button className="guide-open" onClick={() => drawer.current?.showModal()}>
           <Menu size={16} /> Daftar panduan
         </button>
@@ -338,10 +390,29 @@ export function GuideReader<T extends Guide>({
         <h1 className="reading-title" tabIndex={-1} ref={headingRef}>
           {current.title}
         </h1>
-        <div className="reading-time">
-          {minutes || estimate} menit baca{bookmark}
+        <ReadingTools
+          minutes={minutes || estimate}
+          bookmark={bookmark}
+          updated={current.updated}
+          size={size}
+          resize={(n) => {
+            resize(n);
+            try {
+              localStorage.setItem('ipds.read.size', String(n));
+            } catch {
+              /* Preferensi hanya untuk halaman ini. */
+            }
+          }}
+        />
+        <div className="read-body" style={{ fontSize: 'calc(1em + ' + size + 'px)' }} ref={article}>
+          {children}
         </div>
-        <div ref={article}>{children}</div>
+        {!!related.length && (
+          <nav className="read-related" aria-label="Artikel terkait">
+            <strong>Artikel terkait</strong>
+            {related.map((d) => target(d, d.title))}
+          </nav>
+        )}
         <nav className="guide-pair" aria-label="Panduan dalam kategori yang sama">
           {[siblings[index - 1], siblings[index + 1]].map(
             (d, i) =>

@@ -48,8 +48,11 @@ import {
   documentSources,
   toolCatalog,
 } from '@/data/catalog';
+import { Highlight } from '@/components/ReadingTools';
+declare const __GUIDE_DATES__: Record<string, number>;
 const documents = catalogDocs.map((d) => ({
   ...d,
+  updated: __GUIDE_DATES__[d.id],
   searchText: documentSources['../content/' + d.id + '.md'] || '',
 }));
 function readIds(key: string): string[] {
@@ -110,7 +113,8 @@ function currentRoute() {
   const [route, id] = window.location.hash.slice(1).split('/');
   return {
     page: (route && Object.hasOwn(pageNames, route) ? route : 'beranda') as Page,
-    id: id || null,
+    id: (route === 'dokumentasi' ? id?.split('?')[0] : id) || null,
+    anchor: new URLSearchParams(id?.split('?')[1]).get('bagian'),
   };
 }
 
@@ -685,6 +689,7 @@ export default function Hub() {
             {page === 'dokumentasi' &&
               (activeDoc ? (
                 <GuideReader
+                  anchor={route.anchor}
                   bookmark={
                     <button
                       className="save-guide"
@@ -710,7 +715,7 @@ export default function Hub() {
                   current={activeDoc}
                   key={activeDoc.id}
                 >
-                  <MarkdownContent>
+                  <MarkdownContent route={'#dokumentasi/' + activeDoc.id}>
                     {documentSources[`../content/${activeDoc.id}.md`]}
                   </MarkdownContent>
                 </GuideReader>
@@ -736,10 +741,20 @@ export default function Hub() {
                                   </span>
                                 </div>
                                 <span className="small muted">
-                                  {topicName(doc)} · {doc.minutes} menit
+                                  <Highlight text={topicName(doc)} query={keyword} /> ·{' '}
+                                  {doc.minutes} menit
                                 </span>
-                                <h2>{doc.title}</h2>
-                                <p>{articleExcerpt(doc.searchText, keyword) || doc.description}</p>
+                                <h2>
+                                  <Highlight text={doc.title} query={keyword} />
+                                </h2>
+                                <p>
+                                  <Highlight
+                                    text={
+                                      articleExcerpt(doc.searchText, keyword) || doc.description
+                                    }
+                                    query={keyword}
+                                  />
+                                </p>
                                 <span className="text-link">
                                   Baca panduan <ArrowRight size={16} />
                                 </span>
@@ -881,8 +896,13 @@ export default function Hub() {
                   >
                     <BookOpen size={18} />
                     <span>
-                      {d.title}
-                      <small>{articleExcerpt(d.searchText, searchTerm) || d.category}</small>
+                      <Highlight text={d.title} query={searchTerm} />
+                      <small>
+                        <Highlight
+                          text={articleExcerpt(d.searchText, searchTerm) || d.category}
+                          query={searchTerm}
+                        />
+                      </small>
                     </span>
                     <ArrowRight size={14} />
                   </button>

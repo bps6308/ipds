@@ -1,6 +1,7 @@
 import { useRecovery } from './useRecovery';
 import { payloadBytes, formatBytes, submissionLimit } from '@/lib/content';
 import { GuideEditor } from './GuideEditor';
+import { Highlight } from '@/components/ReadingTools';
 import { GuideList, GuideReader, TopicFields } from '@/components/Guides';
 import { topicName, type Topic } from '@/lib/topics';
 import { useState, useEffect } from 'react';
@@ -10,15 +11,19 @@ import { Pages } from '@/components/Pages';
 import { MarkdownContent } from '@/components/MarkdownContent';
 import { privateRequest, type Session } from '@/lib/auth';
 import { prepareImage } from '@/lib/content';
-type Summary = Topic & { id: string; title: string; version: number };
+type Summary = Topic & { id: string; title: string; updated?: number; version: number };
 type Doc = Summary & { body: string; images: Record<string, string> };
 export function PrivateDocs({
   session,
   editorial = false,
+  route,
 }: {
   session: Session;
   editorial?: boolean;
+  route?: string | null;
 }) {
+  const params = new URLSearchParams(route?.split('?')[1]);
+  const linked = params.get('doc');
   const proposing = editorial && session.role === 'editor';
   const [notice, setNotice] = useState('');
   const [reading, setReading] = useState(false);
@@ -28,6 +33,24 @@ export function PrivateDocs({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [refresh, reload] = useState(0);
+  useEffect(() => {
+    if (!linked || !rows.some((d) => d.id === linked)) return;
+    let active = true;
+    privateRequest<Doc>(session, linked, undefined, editorial)
+      .then((data) => {
+        if (active) {
+          setReading(true);
+          setDoc(data);
+          setPreview(true);
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [linked, session, editorial, rows]);
   const recovery = useRecovery(session, 'private', reading ? null : doc);
   const cleanDoc =
     doc && preview && !reading
@@ -172,13 +195,13 @@ export function PrivateDocs({
             </div>
             {!rows.length && <p>Belum ada dokumen yang dimuat.</p>}
             <GuideList items={rows}>
-              {(subset, key) => (
+              {(subset, key, keyword) => (
                 <Pages key={key} items={subset}>
                   {(items) =>
                     items.map((d) => (
                       <div className="secure-row" key={d.id}>
                         <strong>
-                          {d.title}
+                          <Highlight text={d.title} query={keyword} />
                           <br />
                           <small>{topicName(d)}</small>
                         </strong>
@@ -212,15 +235,25 @@ export function PrivateDocs({
                 items={rows}
                 current={doc}
                 key={doc.id}
-                back={() => open(null)}
+                anchor={params.get('bagian')}
+                back={() => {
+                  open(null);
+                  if (linked) window.location.hash = 'admin/privat';
+                }}
                 go={(d) =>
                   run(async () => {
-                    open(await privateRequest<Doc>(session, d.id, undefined, editorial), true);
+                    if (linked)
+                      window.location.hash = 'admin/privat?doc=' + encodeURIComponent(d.id);
+                    else open(await privateRequest<Doc>(session, d.id, undefined, editorial), true);
                     window.scrollTo({ top: 0 });
                   })
                 }
               >
-                <MarkdownContent media={doc.images} privateOnly>
+                <MarkdownContent
+                  route={'#admin/privat?doc=' + encodeURIComponent(doc.id)}
+                  media={doc.images}
+                  privateOnly
+                >
                   {doc.body}
                 </MarkdownContent>
               </GuideReader>

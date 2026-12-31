@@ -1,18 +1,75 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import remarkGfm from 'remark-gfm';
 import ReactMarkdown from 'react-markdown';
 import { defaultUrlTransform } from 'react-markdown';
 import { MEDIA_PATTERN } from '@/lib/content';
 import './MarkdownContent.css';
+import { CopyButton } from './ReadingTools';
+import type { Root, Element, Nodes } from 'hast';
+import type { Components } from 'react-markdown';
+function plain(n: Nodes): string {
+  return n.type === 'text' ? n.value : 'children' in n ? n.children.map(plain).join('') : '';
+}
+function sections(options: { privateOnly: boolean }) {
+  return (root: Root) => {
+    const used = new Set<string>();
+    function visit(el: Root | Element) {
+      for (const child of el.children) {
+        if (child.type !== 'element') continue;
+        if (/^h[2-6]$/.test(child.tagName)) {
+          const base = options.privateOnly
+            ? String(used.size + 1)
+            : plain(child)
+                .toLowerCase()
+                .replace(/[^\p{L}\p{N}]+/gu, '-')
+                .replace(/^-|-$/g, '') || 'bagian';
+          let slug = base,
+            i = 1;
+          while (used.has(slug)) slug = base + '-' + ++i;
+          used.add(slug);
+          child.properties.id = 'bagian-' + slug;
+        }
+        visit(child);
+      }
+    }
+    visit(root);
+  };
+}
+function readerComponents(route: string): Components {
+  const result: Components = {};
+  for (const Tag of ['h2', 'h3', 'h4', 'h5', 'h6'] as const) {
+    result[Tag] = ({ id, children }) => (
+      <Tag id={id}>
+        {children}
+        {route && id && (
+          <CopyButton
+            link
+            value={
+              location.href.split('#')[0] +
+              route +
+              (route.includes('?') ? '&' : '?') +
+              'bagian=' +
+              encodeURIComponent(id)
+            }
+          />
+        )}
+      </Tag>
+    );
+  }
+  return result;
+}
 export function MarkdownContent({
   children,
   media = {},
   privateOnly = false,
+  route = '',
 }: {
   children: string;
   privateOnly?: boolean;
+  route?: string;
   media?: Record<string, string>;
 }) {
+  const headings = useMemo(() => readerComponents(route), [route]);
   const viewer = useRef<HTMLDialogElement>(null);
   const [photo, setPhoto] = useState<{ src: string; alt: string }>();
   const [large, setLarge] = useState(false);
@@ -20,6 +77,7 @@ export function MarkdownContent({
     <>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[[sections, { privateOnly }]]}
         urlTransform={(url, key) => {
           if (key === 'src') {
             if (privateOnly) return MEDIA_PATTERN.test(url) ? media[url] || '' : '';
@@ -29,6 +87,21 @@ export function MarkdownContent({
           return defaultUrlTransform(url);
         }}
         components={{
+          ...headings,
+          pre: ({ node, children }) => (
+            <div className="read-code">
+              <CopyButton value={node ? plain(node).replace(/\n$/, '') : ''} />
+              <pre>{children}</pre>
+            </div>
+          ),
+          blockquote: ({ node, children }) => {
+            const kind =
+              node &&
+              /^\s*(catatan|tips|peringatan|perhatian)\b/i.exec(plain(node))?.[1].toLowerCase();
+            return (
+              <blockquote className={kind ? 'read-note ' + kind : undefined}>{children}</blockquote>
+            );
+          },
           img: ({ src, alt, title }) =>
             src ? (
               <button
@@ -45,7 +118,7 @@ export function MarkdownContent({
                   src={src}
                   alt={alt || ''}
                   title={title}
-                  loading="lazy"
+                  loading={route ? 'eager' : 'lazy'}
                   decoding="async"
                 />
               </button>

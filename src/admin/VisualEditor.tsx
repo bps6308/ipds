@@ -60,7 +60,11 @@ export default function VisualEditor({
   media,
   privateOnly,
   fallback,
-}: GuideProps & { fallback: () => void }) {
+  editorRef,
+}: GuideProps & {
+  fallback: () => void;
+  editorRef: React.Ref<import('@mdxeditor/editor').MDXEditorMethods>;
+}) {
   const insert = useRef<Insert | null>(null);
   const [size, setSize] = useState('');
   const [alt, setAlt] = useState(''),
@@ -111,6 +115,7 @@ export default function VisualEditor({
       }}
     >
       <MDXEditor
+        ref={editorRef}
         markdown={value}
         trim={false}
         suppressHtmlProcessing
