@@ -266,3 +266,62 @@ test('login refreshes clean snapshots and protects edits, staged images and pend
   assert.equal(syncPlan(saved, latest), 'confirm');
   assert.equal(syncPlan({ ...saved, pendingCommit: 'pending' }, latest), 'recover');
 });
+
+import {
+  mergeProposal,
+  proposalPayload,
+  payloadBytes,
+  submissionLimit,
+} from '../src/lib/content.ts';
+import { articleExcerpt, matchesGuide } from '../src/lib/topics.ts';
+test('pencarian isi menampilkan cuplikan pemisah', () => {
+  const d = baseline.documents[0],
+    searchText = baseline.articles[d.id];
+  assert.equal(matchesGuide({ ...d, searchText }, 'PEMISAH'), true);
+  assert.match(articleExcerpt(searchText, 'pemisah'), /pemisah/i);
+  assert.equal(matchesGuide(d, 'pemisah'), false);
+});
+test('dua editor mengubah panduan berbeda, perubahan keduanya dipertahankan', () => {
+  const [a, b] = baseline.documents;
+  function edit(id, text) {
+    const content = structuredClone(baseline);
+    content.articles[id] += text;
+    return proposalPayload({ baseline, content, images: [], version: 1 });
+  }
+  const p = edit(a.id, 'A'),
+    q = edit(b.id, 'B');
+  assert.equal(p.content.documents.length, 1);
+  assert.equal(Object.keys(p.baseline.articles).length, 1);
+  const one = mergeProposal(baseline, p),
+    both = mergeProposal(one, q);
+  assert.deepEqual(both, mergeProposal(mergeProposal(baseline, q), p));
+  assert.equal(both.articles[a.id], baseline.articles[a.id] + 'A');
+  assert.equal(both.articles[b.id], baseline.articles[b.id] + 'B');
+  assert.throws(() => mergeProposal(one, edit(a.id, 'C')), /Konflik/);
+});
+test('pengajuan lama, tambah dan hapus tidak menimpa perubahan lain', () => {
+  const content = structuredClone(baseline),
+    a = content.applications.shift();
+  content.applications.push({ ...a, id: 'tambahan' });
+  const live = structuredClone(baseline);
+  live.documents[0].minutes += 1;
+  const next = mergeProposal(live, { version: 1, baseline, content, images: [] });
+  assert.equal(next.documents[0].minutes, live.documents[0].minutes);
+  assert.deepEqual(next.applications, content.applications);
+  assert.throws(() => mergeProposal(next, { baseline, content }), /Konflik/);
+});
+test('ukuran menggunakan JSON UTF-8 dan hanya gambar terpakai', () => {
+  const content = structuredClone(baseline),
+    id = content.documents[1].id;
+  const images = ['media/a.png', 'media/b.png'].map((path) => ({
+    path,
+    base64: 'a'.repeat(950000),
+  }));
+  content.articles[id] += '![💡](media/a.png)';
+  const payload = proposalPayload({ content, baseline, images });
+  assert.equal(payload.images.length, 1);
+  assert.equal(payloadBytes(payload), Buffer.byteLength(JSON.stringify(payload)));
+  assert.ok(payloadBytes(payload) < submissionLimit);
+  content.articles[id] += '![B](media/b.png)';
+  assert.ok(payloadBytes(proposalPayload({ content, baseline, images })) > submissionLimit);
+});

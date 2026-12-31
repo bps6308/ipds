@@ -262,3 +262,98 @@ export function syncPlan(draft: AdminDraft, latest: ContentSnapshot) {
   if (!draft.images.length && base === contentSignature(draft.content)) return 'replace';
   return base === contentSignature(latest) ? 'keep' : 'confirm';
 }
+
+// Store only the entries touched by this proposal. The same merge also accepts legacy full snapshots.
+export function proposalPayload(draft: AdminDraft) {
+  const changes = changedEntries(draft.baseline, draft.content);
+  const subset = (src: ContentSnapshot) => {
+    const documents = src.documents.filter((d) =>
+      changes.some((c) => c.kind === 'Dokumentasi' && c.id === d.id),
+    );
+    const applications = src.applications.filter((d) =>
+      changes.some((c) => c.kind === 'Aplikasi' && c.id === d.id),
+    );
+    return {
+      documents,
+      applications,
+      articles: Object.fromEntries(documents.map((d) => [d.id, src.articles[d.id]])),
+    };
+  };
+  const content = subset(draft.content);
+  return {
+    version: 1 as const,
+    baseline: subset(draft.baseline),
+    content,
+    images: referencedImages(content, draft.images),
+  };
+}
+export function mergeProposal(current: ContentSnapshot, proposal: AdminDraft) {
+  const { baseline, content } = proposal;
+  validateContent(baseline);
+  validateContent(content);
+  const live = cloneContent(current);
+  for (const c of changedEntries(baseline, content)) {
+    const { id } = c;
+    const doc = c.kind === 'Dokumentasi';
+    const key = doc ? 'documents' : 'applications';
+    const before = baseline[key].find((x) => x.id === id),
+      now = live[key].find((x) => x.id === id);
+    if (
+      JSON.stringify(before) !== JSON.stringify(now) ||
+      (doc && baseline.articles[id] !== current.articles[id])
+    )
+      throw Error('Konflik pada “' + c.title + '”. Periksa versi terbaru sebelum melanjutkan.');
+    function apply<T extends { id: string }>(list: T[], after: T[]) {
+      const next = after.find((x) => x.id === id),
+        i = list.findIndex((x) => x.id === id);
+      if (!next) list.splice(i, 1);
+      else if (i < 0) list.push(next);
+      else list[i] = next;
+    }
+    if (doc) {
+      apply(live.documents, content.documents);
+      if (c.action === 'Hapus') delete live.articles[id];
+      else live.articles[id] = content.articles[id];
+    } else apply(live.applications, content.applications);
+  }
+  validateContent(live);
+  return live;
+}
+export const payloadBytes = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value)).length;
+export const submissionLimit = 1850000;
+export const formatBytes = (n: number) => n.toLocaleString('id-ID') + ' byte';
+export async function optimizeImage(file: File) {
+  if (file.size > 16000000) throw Error('Ukuran sumber maksimal 16 MB.');
+  if (
+    file.type === 'image/gif' ||
+    file.size < 64000 ||
+    !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+  )
+    return file;
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    let best = file;
+    for (const [edge, quality] of [
+      [2200, 0.9],
+      [1750, 0.83],
+      [1400, 0.78],
+    ]) {
+      const ratio = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/webp', quality),
+      );
+      if (blob && blob.size < best.size) best = new File([blob], file.name, { type: blob.type });
+      if (best.size <= 750000) break;
+    }
+    return best;
+  } finally {
+    bitmap.close();
+  }
+}

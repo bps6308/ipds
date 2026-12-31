@@ -27,7 +27,7 @@ import {
 } from '@mdxeditor/editor';
 import '@mdxeditor/editor/style.css';
 import { ImagePlus } from 'lucide-react';
-import { MEDIA_PATTERN } from '@/lib/content';
+import { MEDIA_PATTERN, optimizeImage, formatBytes } from '@/lib/content';
 import type { GuideProps } from './GuideEditor';
 type Insert = (params: InsertImageParameters) => void;
 function ImageBridge({ targetRef }: { targetRef: React.RefObject<Insert | null> }) {
@@ -62,6 +62,7 @@ export default function VisualEditor({
   fallback,
 }: GuideProps & { fallback: () => void }) {
   const insert = useRef<Insert | null>(null);
+  const [size, setSize] = useState('');
   const [alt, setAlt] = useState(''),
     [warning, warn] = useState(''),
     [busy, working] = useState(false);
@@ -71,7 +72,13 @@ export default function VisualEditor({
     working(true);
     warn('');
     try {
-      const image = await upload(file);
+      const optimized = await optimizeImage(file);
+      const image = await upload(optimized);
+      setSize(
+        file.size === optimized.size
+          ? formatBytes(file.size)
+          : formatBytes(file.size) + ' → ' + formatBytes(optimized.size),
+      );
       previews.set(image.path, 'data:' + image.mime + ';base64,' + image.base64);
       const label = (alt.trim() || file.name.replace(/\.[^.]+$/, '')).replace(
         /[\u005b\]\\\r\n]/g,
@@ -182,6 +189,7 @@ export default function VisualEditor({
         Tempel gambar dengan Ctrl+V atau pilih berkas.{' '}
         {privateOnly ? 'Total maksimal 1 MB.' : 'Maksimal 2 MB per gambar.'}
       </small>
+      {size && <p role="status">Ukuran gambar {size}</p>}
       {warning && <p role="alert">{warning}</p>}
     </div>
   );

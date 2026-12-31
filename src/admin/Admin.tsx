@@ -1,3 +1,12 @@
+import { Dashboard } from './Dashboard';
+import { useRecovery } from './useRecovery';
+import {
+  proposalPayload,
+  mergeProposal,
+  payloadBytes,
+  formatBytes,
+  submissionLimit,
+} from '@/lib/content';
 import { GuideEditor } from './GuideEditor';
 import { GuideList, TopicFields } from '@/components/Guides';
 import { topicName } from '@/lib/topics';
@@ -233,15 +242,17 @@ function Workspace({
   const [draft, setDraft] = useState<AdminDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
   const space =
-    sectionId === 'pengajuan' && (google || admin)
-      ? 'Pengajuan'
-      : sectionId === 'tim' && admin
-        ? 'Tim'
-        : sectionId === 'brankas'
-          ? 'Kata sandi'
-          : sectionId === 'privat'
-            ? 'Dokumen privat'
-            : 'Konten publik';
+    !sectionId && (google || admin)
+      ? 'Ringkasan'
+      : sectionId?.split('?')[0] === 'pengajuan' && (google || admin)
+        ? 'Pengajuan'
+        : sectionId === 'tim' && admin
+          ? 'Tim'
+          : sectionId === 'brankas'
+            ? 'Kata sandi'
+            : sectionId === 'privat'
+              ? 'Dokumen privat'
+              : 'Konten publik';
   const [section, setSection] = useState<'app' | 'doc'>('app');
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -261,6 +272,7 @@ function Workspace({
   const clientRef = useRef<GitHubContentClient | null>(null);
   const initialized = useRef(false);
   const editorDirty = editor !== null && JSON.stringify(editor) !== editorOriginal;
+  const recovery = useRecovery(session, 'public', editorDirty ? editor : null);
   const changes = changedEntries(draft.baseline, draft.content);
   const images = referencedImages(draft.content, draft.images);
   const dirty = changes.length > 0 || images.length > 0;
@@ -304,14 +316,14 @@ function Workspace({
     };
   }, [account]);
   useEffect(() => {
-    if (!dirty && !editorDirty && !draft.pendingCommit) return;
+    if (!draft.pendingCommit) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, editorDirty, draft.pendingCommit]);
+  }, [draft.pendingCommit]);
 
   async function persist(next: AdminDraft) {
     if (!initialized.current) return;
@@ -328,6 +340,8 @@ function Workspace({
   }
   function openEditor(next: Editor) {
     const apply = () => {
+      if (recovery.saved && !confirm('Ganti suntingan otomatis yang belum dipulihkan?')) return;
+      recovery.discard();
       setEditor(next);
       setEditorOriginal(JSON.stringify(next));
       setEditorPreview(false);
@@ -349,12 +363,18 @@ function Workspace({
       ask({
         title: 'Tutup perubahan formulir?',
         description: 'Perubahan yang belum diterapkan ke draf akan dilepas.',
-        action: () => setEditor(null),
+        action: () => {
+          recovery.discard();
+          setEditor(null);
+        },
       });
-    else setEditor(null);
+    else {
+      recovery.discard();
+      setEditor(null);
+    }
   }
-  function create() {
-    if (section === 'app')
+  function create(kind = section) {
+    if (kind === 'app')
       openEditor({
         kind: 'app',
         item: {
@@ -411,6 +431,7 @@ function Workspace({
     try {
       validateContent(content);
       await persist({ ...draft, content });
+      recovery.discard();
       setEditor(null);
       setMessage('Perubahan diterapkan ke draf browser. Belum dikirim ke GitHub.');
     } catch (e) {
@@ -532,15 +553,18 @@ function Workspace({
       setBusy('');
     }
   }
+  const proposal = google && dirty && reviewOpen ? proposalPayload(draft) : null;
+  const size = proposal ? payloadBytes(proposal) : 0;
+  const tooLarge = size > submissionLimit;
   async function propose() {
-    if (!acknowledged || !dirty || busy) return;
+    if (!acknowledged || !dirty || busy || tooLarge || !proposal) return;
     setBusy('Mengirim draf…');
     setError('');
     try {
       await teamRequest(session, '/proposals', {
         action: 'submit',
         title: commitMessage.trim(),
-        payload: { version: 1, baseline: draft.baseline, content: draft.content, images },
+        payload: proposal,
       });
       setReviewOpen(false);
       setAcknowledged(false);
@@ -645,9 +669,9 @@ function Workspace({
       if (cleanImages.reduce((n, i) => n + i.base64.length * 0.75, 0) > 12_000_000)
         throw new Error('Total gambar maksimal 12 MB.');
       ask({
-        title: 'Impor dan ganti draf saat ini?',
+        title: 'Muat perubahan ke draf lokal?',
         description:
-          'Draf aplikasi, dokumentasi, dan gambar akan diganti dengan berkas impor. Konten situs belum berubah hingga disimpan ke GitHub.',
+          'Periksa kembali pratinjau sebelum menerbitkan. Konten situs belum berubah hingga disimpan ke GitHub.',
         action: async () => {
           await persist({ ...draft, content: value.content, images: cleanImages });
           setEditor(null);
@@ -822,6 +846,7 @@ function Workspace({
       </div>
       <nav className="space-tabs" aria-label="Ruang admin">
         {[
+          ...(google || admin ? ['Ringkasan'] : []),
           'Konten publik',
           'Dokumen privat',
           'Kata sandi',
@@ -834,15 +859,17 @@ function Workspace({
             aria-pressed={space === name}
             onClick={() => {
               window.location.hash =
-                name === 'Pengajuan'
-                  ? 'admin/pengajuan'
-                  : name === 'Tim'
-                    ? 'admin/tim'
-                    : name === 'Kata sandi'
-                      ? 'admin/brankas'
-                      : name === 'Dokumen privat'
-                        ? 'admin/privat'
-                        : 'admin';
+                name === 'Ringkasan'
+                  ? 'admin'
+                  : name === 'Pengajuan'
+                    ? 'admin/pengajuan'
+                    : name === 'Tim'
+                      ? 'admin/tim'
+                      : name === 'Kata sandi'
+                        ? 'admin/brankas'
+                        : name === 'Dokumen privat'
+                          ? 'admin/privat'
+                          : 'admin/konten';
             }}
           >
             {name === 'Dokumen privat'
@@ -853,7 +880,46 @@ function Workspace({
           </button>
         ))}
       </nav>
-      {space === 'Pengajuan' ? (
+      {recovery.saved && !editor && (
+        <div className="secure-actions">
+          <span>Suntingan publik belum diterapkan.</span>
+          <Button
+            disabled={!!busy}
+            onClick={() => {
+              const saved = recovery.saved!;
+              recovery.discard();
+              setSection(saved.kind);
+              window.location.hash = 'admin/konten';
+              setEditorOriginal('');
+              setEditor(saved);
+              setIdTouched(true);
+              setEditorPreview(false);
+            }}
+          >
+            Pulihkan suntingan publik
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (confirm('Buang suntingan otomatis?')) recovery.discard();
+            }}
+          >
+            Buang
+          </Button>
+        </div>
+      )}
+      {space === 'Ringkasan' ? (
+        <Dashboard
+          session={session}
+          apps={draft.content.applications.length}
+          docs={draft.content.documents.length}
+          create={(kind) => {
+            setSection(kind);
+            window.location.hash = 'admin/konten';
+            create(kind);
+          }}
+        />
+      ) : space === 'Pengajuan' ? (
         <Proposals
           session={session}
           admin={admin}
@@ -861,11 +927,14 @@ function Workspace({
             if (dirty || editorDirty || draft.pendingCommit || draft.images.length)
               throw Error('Selesaikan draf lokal dahulu.');
             if (!connected || !draft.remote) throw Error('Hubungkan GitHub dahulu.');
-            validateContent(value.baseline);
-            if (changedEntries(draft.baseline, value.baseline).length)
-              throw Error('Konten GitHub telah berubah. Minta pengajuan baru.');
-            await importDraft(new File([JSON.stringify(value)], 'pengajuan.json'));
-            window.location.hash = 'admin';
+            const content = mergeProposal(draft.content, value);
+            await importDraft(
+              new File(
+                [JSON.stringify({ version: 1, content, images: value.images })],
+                'pengajuan.json',
+              ),
+            );
+            window.location.hash = 'admin/konten';
           }}
         />
       ) : space === 'Tim' ? (
@@ -873,7 +942,7 @@ function Workspace({
           session={session}
           publish={(d) => {
             const id = slugify(d.title);
-            window.location.hash = 'admin';
+            window.location.hash = 'admin/konten';
             setSection(d.kind);
             if (d.kind === 'app')
               openEditor({
@@ -984,7 +1053,7 @@ function Workspace({
                 </div>
                 <Button
                   className="primary-button"
-                  onClick={create}
+                  onClick={() => create()}
                   disabled={!!busy || !!draft.pendingCommit}
                 >
                   <Plus size={15} />
@@ -1158,7 +1227,9 @@ function Workspace({
                   <Eye size={14} />
                   Preview konten
                 </Button>
-                <span>{editorDirty ? 'Belum diterapkan ke draf' : 'Sesuai draf'}</span>
+                <span>
+                  {editorDirty ? recovery.status || 'Belum diterapkan ke draf' : 'Sesuai draf'}
+                </span>
               </div>
               {editorPreview ? (
                 <div className="editor-live-preview">
@@ -1503,6 +1574,12 @@ function Workspace({
             ))}
           </div>
           <div className="publish-panel">
+            {google && (
+              <p role={tooLarge ? 'alert' : 'status'}>
+                Ukuran pengajuan {formatBytes(size)} / {formatBytes(submissionLimit)}.{' '}
+                {tooLarge ? 'Kurangi gambar atau pisahkan pengajuan.' : ''}
+              </p>
+            )}
             <label>
               {google ? 'Ringkasan pengajuan' : 'Pesan commit'}
               <Input
@@ -1559,6 +1636,7 @@ function Workspace({
                   className="primary-button"
                   onClick={() => void (google ? propose() : publish())}
                   disabled={
+                    tooLarge ||
                     (!google && (!connected || !draft.remote)) ||
                     !acknowledged ||
                     !commitMessage.trim() ||

@@ -12,6 +12,8 @@ const site = new URL(import.meta.env.BASE_URL, location.origin).href;
 const storageKey = 'ipds.oauth';
 const sessionKey = 'ipds.admin:' + site;
 export function forgetSession() {
+  sessionStorage.removeItem('ipds.recovery.private');
+  sessionStorage.removeItem('ipds.recovery.public');
   sessionStorage.removeItem(sessionKey);
 }
 function savedSession(): Session | null {

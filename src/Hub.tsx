@@ -1,5 +1,5 @@
 import { GuideReader, GuideList } from '@/components/Guides';
-import { topicName, matchesGuide } from '@/lib/topics';
+import { topicName, matchesGuide, articleExcerpt } from '@/lib/topics';
 import { Pages } from '@/components/Pages';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
@@ -42,7 +42,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { applications, documents, documentSources, toolCatalog } from '@/data/catalog';
+import {
+  applications,
+  documents as catalogDocs,
+  documentSources,
+  toolCatalog,
+} from '@/data/catalog';
+const documents = catalogDocs.map((d) => ({
+  ...d,
+  searchText: documentSources['../content/' + d.id + '.md'] || '',
+}));
+function readIds(key: string): string[] {
+  const value = stored<unknown>(key, []);
+  return Array.isArray(value) ? value.filter((id) => documents.some((d) => d.id === id)) : [];
+}
+function saveIds(key: string, ids: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    /* keep in memory */
+  }
+}
+
 import type { ToolId } from '@/data/catalog';
 import { ToolWorkbench } from '@/components/ToolWorkbench';
 import './Hub.css';
@@ -108,8 +129,21 @@ export default function Hub() {
   const [searchQuery, setSearchQuery] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const activeTool = toolCatalog.find((t) => t.id === route.id);
+  const [marks, setMarks] = useState(() => readIds('ipds-bookmarks'));
+  const [recent, setRecent] = useState(() => readIds('ipds-recent-docs'));
   const activeDoc = documents.find((d) => d.id === route.id);
 
+  useEffect(() => {
+    if (page !== 'dokumentasi' || !activeDoc) return;
+    const timer = window.setTimeout(
+      () =>
+        setRecent((old) => [activeDoc.id, ...old.filter((id) => id !== activeDoc.id)].slice(0, 5)),
+      120,
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeDoc, page]);
+  useEffect(() => saveIds('ipds-recent-docs', recent), [recent]);
+  useEffect(() => saveIds('ipds-bookmarks', marks), [marks]);
   useEffect(() => {
     const handler = () => {
       setRoute(currentRoute());
@@ -345,6 +379,27 @@ export default function Hub() {
               <div className="hero-caption">Integrasi Pengolahan dan Diseminasi Statistik</div>
             </section>
 
+            {(marks.length > 0 || recent.length > 0) && (
+              <section className="reading-shelf" aria-label="Panduan saya">
+                {[marks, recent].map(
+                  (ids, i) =>
+                    ids.length > 0 && (
+                      <div key={i}>
+                        <h2>
+                          {i ? 'Terakhir dibaca' : 'Panduan tersimpan'}
+                          {i === 1 && <button onClick={() => setRecent([])}>Hapus riwayat</button>}
+                        </h2>
+                        {ids.map((id) => (
+                          <a key={id} href={'#dokumentasi/' + id}>
+                            <BookOpen size={15} />
+                            {documents.find((d) => d.id === id)?.title}
+                          </a>
+                        ))}
+                      </div>
+                    ),
+                )}
+              </section>
+            )}
             <section className="workspace-stage" aria-label="Akses cepat ruang kerja">
               <div className="workspace-window">
                 <div className="window-chrome">
@@ -630,6 +685,25 @@ export default function Hub() {
             {page === 'dokumentasi' &&
               (activeDoc ? (
                 <GuideReader
+                  bookmark={
+                    <button
+                      className="save-guide"
+                      aria-pressed={marks.includes(activeDoc.id)}
+                      onClick={() =>
+                        setMarks((ids) =>
+                          ids.includes(activeDoc.id)
+                            ? ids.filter((id) => id !== activeDoc.id)
+                            : [activeDoc.id, ...ids],
+                        )
+                      }
+                    >
+                      <Star
+                        size={15}
+                        fill={marks.includes(activeDoc.id) ? 'currentColor' : 'none'}
+                      />
+                      {marks.includes(activeDoc.id) ? 'Tersimpan' : 'Simpan panduan'}
+                    </button>
+                  }
                   headingRef={headingRef}
                   minutes={activeDoc.minutes}
                   items={documents}
@@ -643,7 +717,7 @@ export default function Hub() {
               ) : (
                 <section className="catalog-section">
                   <GuideList items={documents}>
-                    {(items, key) => (
+                    {(items, key, keyword) => (
                       <Pages key={key} items={items}>
                         {(rows, start) => (
                           <div className="docs-grid">
@@ -665,7 +739,7 @@ export default function Hub() {
                                   {topicName(doc)} · {doc.minutes} menit
                                 </span>
                                 <h2>{doc.title}</h2>
-                                <p>{doc.description}</p>
+                                <p>{articleExcerpt(doc.searchText, keyword) || doc.description}</p>
                                 <span className="text-link">
                                   Baca panduan <ArrowRight size={16} />
                                 </span>
@@ -808,7 +882,7 @@ export default function Hub() {
                     <BookOpen size={18} />
                     <span>
                       {d.title}
-                      <small>{d.category}</small>
+                      <small>{articleExcerpt(d.searchText, searchTerm) || d.category}</small>
                     </span>
                     <ArrowRight size={14} />
                   </button>

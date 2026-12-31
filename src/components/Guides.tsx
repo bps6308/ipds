@@ -71,7 +71,7 @@ export function GuideList<T extends Guide>({
   children,
 }: {
   items: T[];
-  children: (rows: T[], key: string) => ReactNode;
+  children: (rows: T[], key: string, query: string) => ReactNode;
 }) {
   const [query, q] = useState(''),
     [category, c] = useState(''),
@@ -132,7 +132,7 @@ export function GuideList<T extends Guide>({
           </button>
         </div>
       )}
-      {children(visible, JSON.stringify([query, category, sub]))}
+      {children(visible, JSON.stringify([query, category, sub]), query)}
     </>
   );
 }
@@ -163,6 +163,7 @@ function Branch({
 export function GuideReader<T extends Guide>({
   items,
   current,
+  bookmark,
   headingRef,
   minutes,
   children,
@@ -171,6 +172,7 @@ export function GuideReader<T extends Guide>({
 }: {
   items: T[];
   current: T;
+  bookmark?: ReactNode;
   headingRef?: React.Ref<HTMLHeadingElement>;
   minutes?: number;
   children: ReactNode;
@@ -336,7 +338,9 @@ export function GuideReader<T extends Guide>({
         <h1 className="reading-title" tabIndex={-1} ref={headingRef}>
           {current.title}
         </h1>
-        <div className="reading-time">{minutes || estimate} menit baca</div>
+        <div className="reading-time">
+          {minutes || estimate} menit baca{bookmark}
+        </div>
         <div ref={article}>{children}</div>
         <nav className="guide-pair" aria-label="Panduan dalam kategori yang sama">
           {[siblings[index - 1], siblings[index + 1]].map(

@@ -1,12 +1,19 @@
 export type Topic = { category: string; subcategory?: string };
-export type Guide = Topic & { id: string; title: string; description?: string };
+export type Guide = Topic & {
+  id: string;
+  title: string;
+  description?: string;
+  searchText?: string;
+};
 export const topicName = (d: Topic) => [d.category, d.subcategory].filter(Boolean).join(' › ');
 export const norm = (s = '') => s.trim().toLocaleLowerCase('id');
 export function matchesGuide(d: Guide, query: string, category = '', sub = '') {
   return (
     (!category || norm(d.category) === norm(category)) &&
     (!sub || norm(d.subcategory) === norm(sub)) &&
-    norm([d.title, d.description, d.category, d.subcategory].join(' ')).includes(norm(query))
+    norm([d.title, d.description, d.category, d.subcategory, d.searchText].join(' ')).includes(
+      norm(query),
+    )
   );
 }
 export function choices(values: (string | undefined)[]) {
@@ -49,4 +56,17 @@ export function groups<T extends Guide>(docs: T[]) {
     }
   }
   return [...branches.values()];
+}
+
+export function articleExcerpt(body: string, query: string) {
+  const text = body
+    .replace(/!?(\[[^\]]*\])\([^)]+\)/g, '$1')
+    .replace(/[\x60*_#~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const i = norm(text).indexOf(norm(query));
+  if (i < 0 || !norm(query)) return '';
+  const start = Math.max(0, i - 45),
+    end = i + query.trim().length + 65;
+  return (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
 }

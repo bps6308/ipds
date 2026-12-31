@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { unlock } from '@/lib/vault';
 import { vaultRequest, teamRequest, type Session } from '@/lib/auth';
@@ -187,6 +187,14 @@ export function Proposals({
       reload();
     }
   }
+  const selected = new URLSearchParams(window.location.hash.split('?')[1]).get('pilih');
+  const focusRow = rows.find((r) => r.id === selected);
+  const autoOpen = useEffectEvent((row: Row) => open(row));
+  useEffect(() => {
+    if (!focusRow) return;
+    const t = setTimeout(() => autoOpen(focusRow), 0);
+    return () => clearTimeout(t);
+  }, [focusRow]);
   function decide(row: Row, action: 'approve' | 'reject') {
     if (
       !confirm(
@@ -218,7 +226,7 @@ export function Proposals({
       {error && <p role="alert">{error}</p>}
       <fieldset disabled={busy}>
         {!rows.length && !error && <p>Belum ada pengajuan.</p>}
-        {rows.map((r) => (
+        {(focusRow ? [focusRow, ...rows.filter((r) => r.id !== selected)] : rows).map((r) => (
           <div className="team-entry" key={r.id}>
             <div className="vault-bar">
               <strong>
